@@ -147,7 +147,7 @@ export function App({ initial }: { initial: Summary }): ReactElement {
         <div className="author">
           <img src="/inovatech-wolf.png" width="40" height="40" alt="InovaTech Web IA wolf mascot" loading="lazy" />
           <div>
-            <div>Built by <a href="https://inovatechwebia.com.br" rel="author">InovaTech Web IA</a></div>
+            <div>Built by <a href="https://inovatechwebia.com.br" rel="author">InovaTech Web IA</a> (William Rodrigo Vaz Nunes)</div>
             <div className="author-links muted">
               <a href="https://inovatechwebia.com.br">Website</a>
               <a href="https://www.linkedin.com/company/inovatech-web-ia">LinkedIn</a>

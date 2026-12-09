@@ -176,7 +176,7 @@ export function App({ initial }: { initial: Summary }): ReactElement {
         <p className="muted">
           With Meko a run cost <strong>{fmtUsd(cost.perRun.meko)}</strong> against <strong>{fmtUsd(cost.perRun.baseline)}</strong> without it
           {cost.savedPct === null ? '.' : <>, <strong>{Math.round(cost.savedPct)}% less</strong>.</>}
-          {cost.savedPerRunUsd !== null && <> For a team running 50 agent tasks a day, that is about <strong>{fmtUsd(cost.savedPerRunUsd * 50 * 22)}</strong> a month.</>}
+          {cost.savedPerRunUsd !== null && <> As an illustration only: if a small team ran 10 similar tasks a day for 22 working days, the pilot's difference would add up to about {fmtUsd(cost.savedPerRunUsd * 10 * 22)} a month. Real savings depend on the tasks, the model and the cache.</>}
         </p>
         <p className="muted small">
           {cost.estimated

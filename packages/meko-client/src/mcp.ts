@@ -1,0 +1,119 @@
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { QuotaGuard, type QuotaKind } from './quota.js';
+import { RateLimiter, withRetry } from './rate-limiter.js';
+import type { ContextSearchResult, MemoryHit, TokenUsage, ToolCaller, ToolResult } from './types.js';
+
+export class MekoToolError extends Error {
+  constructor(public readonly tool: string, public readonly payload: unknown) {
+    super(`Meko tool ${tool} failed: ${JSON.stringify(payload).slice(0, 300)}`);
+    this.name = 'MekoToolError';
+  }
+}
+
+const isRateLimited = (e: unknown): boolean => JSON.stringify((e as MekoToolError)?.payload ?? String(e)).includes('RATE_LIMITED');
+
+/** Extract the JSON payload from an MCP tool result (first text block). */
+export function parseToolResult(tool: string, res: ToolResult): unknown {
+  const blocks = Array.isArray(res.content) ? (res.content as { type: string; text?: string }[]) : [];
+  const text = blocks.find((b) => b.type === 'text')?.text ?? '';
+  let data: unknown = text;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    /* plain text result */
+  }
+  if (res.isError || (data && typeof data === 'object' && 'error' in data)) throw new MekoToolError(tool, data);
+  return data;
+}
+
+export interface MekoClientOptions {
+  datapackId: string;
+  agentId: string;
+  caller: ToolCaller;
+  quota?: QuotaGuard;
+  limiter?: RateLimiter;
+}
+
+export class MekoClient {
+  readonly datapackId: string;
+  readonly agentId: string;
+  private readonly caller: ToolCaller;
+  private readonly quota: QuotaGuard;
+  private readonly limiter: RateLimiter;
+
+  constructor(opts: MekoClientOptions) {
+    this.datapackId = opts.datapackId;
+    this.agentId = opts.agentId;
+    this.caller = opts.caller;
+    this.quota = opts.quota ?? new QuotaGuard();
+    this.limiter = opts.limiter ?? new RateLimiter();
+  }
+
+  /** Connect to Meko Cloud over Streamable HTTP with a bearer API key. */
+  static async connect(opts: Omit<MekoClientOptions, 'caller'> & { apiKey: string; url?: string }): Promise<MekoClient & { close(): Promise<void> }> {
+    const transport = new StreamableHTTPClientTransport(new URL(opts.url ?? 'https://mcp.mekodata.ai/mcp'), {
+      requestInit: { headers: { Authorization: `Bearer ${opts.apiKey}`, 'User-Agent': 'onecontext/0.1' } },
+    });
+    const client = new Client({ name: 'onecontext', version: '0.1.0' });
+    await client.connect(transport);
+    const meko = new MekoClient({ ...opts, caller: client });
+    return Object.assign(meko, { close: (): Promise<void> => client.close() });
+  }
+
+  private async call(tool: string, args: Record<string, unknown>, kind?: QuotaKind): Promise<unknown> {
+    if (kind) this.quota.check(kind);
+    const out = await withRetry(async () => {
+      await this.limiter.take();
+      return parseToolResult(tool, await this.caller.callTool({ name: tool, arguments: args }));
+    }, isRateLimited);
+    if (kind) this.quota.record(kind);
+    return out;
+  }
+
+  async conversationCreate(title?: string): Promise<string> {
+    const r = (await this.call('conversation_create', { agent_id: this.agentId, datapack_id: this.datapackId, title })) as { id: string };
+    return r.id;
+  }
+
+  async conversationAddMessage(conversationId: string, role: 'user' | 'assistant', content: string): Promise<void> {
+    await this.call('conversation_add_message', { conversation_id: conversationId, agent_id: this.agentId, datapack_id: this.datapackId, role, content }, 'conversation_turn');
+  }
+
+  async contextSearch(conversationId: string, query: string, limit = 8): Promise<ContextSearchResult> {
+    type Raw = Partial<ContextSearchResult> & { results?: { memory?: ContextSearchResult['memory']; knowledge_base?: ContextSearchResult['knowledge_base']; conversation?: { hits?: unknown[] } | unknown[] } };
+    const r = (await this.call('context_search', { conversation_id: conversationId, agent_id: this.agentId, datapack_id: this.datapackId, query, limit }, 'context_search')) as Raw;
+    const b = r.results ?? r; // Meko nests the buckets under "results"
+    const conv = b.conversation;
+    return {
+      memory: b.memory ?? [],
+      knowledge_base: b.knowledge_base ?? [],
+      conversation: Array.isArray(conv) ? conv : (conv?.hits ?? []),
+      match_quality: r.match_quality,
+      agent_hint: r.agent_hint,
+      token_savings: r.token_savings,
+    };
+  }
+
+  async memoryAdd(conversationId: string, text: string, metadata?: Record<string, unknown>): Promise<string | null> {
+    const r = (await this.call('memory_add', { conversation_id: conversationId, agent_id: this.agentId, datapack_id: this.datapackId, text, metadata: metadata ? JSON.stringify(metadata) : undefined }, 'memory_add')) as { results?: { id: string }[] };
+    return r.results?.[0]?.id ?? null;
+  }
+
+  async memorySearch(conversationId: string, query: string, limit = 5): Promise<MemoryHit[]> {
+    const r = (await this.call('memory_search', { conversation_id: conversationId, agent_id: this.agentId, datapack_id: this.datapackId, query, limit }, 'memory_search')) as { results?: MemoryHit[] };
+    return r.results ?? [];
+  }
+
+  async trackTokenUsage(conversationId: string, u: TokenUsage): Promise<void> {
+    await this.call('track_token_usage', { conversation_id: conversationId, datapack_id: this.datapackId, ...u, total_tokens: u.total_tokens ?? u.input_tokens + u.output_tokens });
+  }
+
+  async artifactPut(conversationId: string, filename: string, content: string, contentType = 'text/markdown'): Promise<unknown> {
+    return this.call('artifact_put', { conversation_id: conversationId, agent_id: this.agentId, datapack_id: this.datapackId, filename, content_type: contentType, content_base64: Buffer.from(content, 'utf8').toString('base64') });
+  }
+
+  quotaSnapshot(): ReturnType<QuotaGuard['snapshot']> {
+    return this.quota.snapshot();
+  }
+}

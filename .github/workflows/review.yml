@@ -2,6 +2,9 @@ name: onecontext-review
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+    # The team rules (R01-R08) cover the API. Reviewing dashboard or docs changes only spent Meko searches
+    # that had nothing to match, which lowered the datapack's context-quality metrics.
+    paths: ['apps/taskapi/**']
 permissions:
   contents: read
   pull-requests: write

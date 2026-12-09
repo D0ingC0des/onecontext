@@ -147,3 +147,15 @@ h1 { font-size: clamp(30px, 5vw, 44px); letter-spacing: -.02em; line-height: 1.1
 .show-sm { display: none; }
 abbr.show-sm { text-decoration: none; }
 @media (max-width: 640px) { .show-sm { display: inline; } }
+
+/* Shared memory timeline */
+.small { font-size: 0.85rem; }
+.timeline { list-style: none; margin: 1rem 0 0; padding: 0 0 0 1.1rem; border-left: 2px solid var(--accent); }
+.tl-item { position: relative; padding: 0 0 1.1rem 0.6rem; }
+.tl-item::before { content: ''; position: absolute; left: -1.55rem; top: 0.35rem; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--accent); }
+.tl-learning::before { background: transparent; border: 2px solid var(--accent); }
+.tl-meta { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: baseline; font-size: 0.85rem; }
+.tl-agent { font-weight: 600; }
+.tl-badge { border-radius: 999px; padding: 0.05rem 0.55rem; font-size: 0.75rem; border: 1px solid var(--accent); color: var(--accent-text); }
+.tl-badge-shared { background: var(--accent); color: #fff; }
+.tl-text { margin: 0.3rem 0 0; }

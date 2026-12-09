@@ -4,7 +4,7 @@ export type Mode = 'baseline' | 'meko';
 export interface ModeRow { mode: Mode; agent: string; runs: number; avg_tokens: number; avg_violations: number; pct_tests_passed: number }
 export interface TaskRow { task_id: string; title: string; mode: Mode; avg_tokens: number; runs: number }
 export interface RuleRow { rule_id: string; mode: Mode; violations: number }
-export interface RunRow { task_id: string; mode: Mode; agent: string; total_tokens: number; tests_passed: boolean; finished_at: string; violations: number }
+export interface RunRow { task_id: string; mode: Mode; agent: string; input_tokens?: number; output_tokens?: number; cost_usd?: number | string | null; total_tokens: number; tests_passed: boolean; finished_at: string; violations: number }
 export interface Summary { byMode: ModeRow[]; byTask: TaskRow[]; byRule: RuleRow[]; runs: RunRow[] }
 
 export interface Headline {
@@ -55,3 +55,49 @@ export function pairByRule(rows: RuleRow[]): { rule_id: string; baseline: number
 
 export const fmtInt = (n: number | null): string => (n === null ? '–' : Math.round(n).toLocaleString('en-US'));
 export const fmtK = (n: number | null): string => (n === null ? '–' : n >= 1000 ? `${(n / 1000).toFixed(n >= 100_000 ? 0 : 1)}k` : String(Math.round(n)));
+
+/**
+ * Claude Sonnet 5.5 list price, USD per million tokens (the bench model, BENCH_CLAUDE_MODEL).
+ * Used only for runs recorded before cost_usd existed: every input token is priced as fresh input,
+ * with no cache discount, so the estimate is an upper bound.
+ */
+export const LIST_PRICE = { input: 2, output: 10 } as const;
+
+export interface RunCost { usd: number; estimated: boolean }
+
+/** Real cost reported by the agent when present; otherwise a list-price upper bound for Claude runs; null if neither. */
+export function runCost(r: RunRow): RunCost | null {
+  if (r.cost_usd !== null && r.cost_usd !== undefined && r.cost_usd !== '') return { usd: Number(r.cost_usd), estimated: false };
+  if (r.agent !== 'claude' || r.input_tokens === undefined || r.output_tokens === undefined) return null;
+  return { usd: (r.input_tokens * LIST_PRICE.input + r.output_tokens * LIST_PRICE.output) / 1_000_000, estimated: true };
+}
+
+export interface CostSummary { perRun: Record<Mode, number | null>; savedPerRunUsd: number | null; savedPct: number | null; estimated: boolean }
+
+/** Average cost per run in each mode, over the runs that have a cost. */
+export function costSummary(runs: RunRow[]): CostSummary {
+  let estimated = false;
+  const avg = (mode: Mode): number | null => {
+    const cs = runs.filter((r) => r.mode === mode).map(runCost).filter((c): c is RunCost => c !== null);
+    if (cs.some((c) => c.estimated)) estimated = true;
+    return cs.length ? cs.reduce((a, c) => a + c.usd, 0) / cs.length : null;
+  };
+  const perRun = { baseline: avg('baseline'), meko: avg('meko') };
+  const saved = perRun.baseline !== null && perRun.meko !== null ? perRun.baseline - perRun.meko : null;
+  return { perRun, savedPerRunUsd: saved, savedPct: saved !== null && perRun.baseline ? (saved / perRun.baseline) * 100 : null, estimated };
+}
+
+export const fmtUsd = (n: number | null): string => (n === null ? '–' : `$${n.toFixed(2)}`);
+
+/** One shared-memory event for the timeline (no personal data: agent, text, time, state). */
+export interface MemoryEvent { agent: string; text: string; created_at: string; state: 'learning' | 'shared' }
+
+/** Oldest first, so the timeline reads as a story. */
+export const sortTimeline = (events: MemoryEvent[]): MemoryEvent[] => [...events].sort((a, b) => a.created_at.localeCompare(b.created_at));
+
+/** "claude_code:onecontext" -> "Claude Code". */
+export function agentLabel(agentId: string): string {
+  const id = agentId.split(':')[0] ?? agentId;
+  const known: Record<string, string> = { claude_code: 'Claude Code', codex: 'Codex', review_agent: 'Review agent', meko_agent: 'Meko' };
+  return known[id] ?? id.replace(/_/g, ' ');
+}

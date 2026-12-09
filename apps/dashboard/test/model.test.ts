@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fmtK, headline, pairByRule, pairByTask } from '../src/model.js';
+import { fmtK, headline, pairByRule, pairByTask, runCost, costSummary, agentLabel, sortTimeline } from '../src/model.js';
 
 describe('dashboard model', () => {
   it('weights averages by run count and computes the token reduction', () => {
@@ -35,5 +35,40 @@ describe('dashboard model', () => {
     expect(fmtK(690287)).toBe('690k');
     expect(fmtK(3200)).toBe('3.2k');
     expect(fmtK(null)).toBe('–');
+  });
+});
+
+describe('cost', () => {
+  const base = { task_id: 'T04', agent: 'claude', tests_passed: true, finished_at: '2026-12-09T16:00:00Z', violations: 0 };
+  it('uses the reported cost when present', () => {
+    expect(runCost({ ...base, mode: 'meko', total_tokens: 1, input_tokens: 1_000_000, output_tokens: 0, cost_usd: '0.5' })).toEqual({ usd: 0.5, estimated: false });
+  });
+  it('estimates Claude runs at list price without cache discount', () => {
+    expect(runCost({ ...base, mode: 'meko', total_tokens: 1, input_tokens: 1_000_000, output_tokens: 100_000, cost_usd: null })).toEqual({ usd: 3, estimated: true });
+  });
+  it('has no cost for Codex runs without a reported cost', () => {
+    expect(runCost({ ...base, agent: 'codex', mode: 'meko', total_tokens: 1, input_tokens: 10, output_tokens: 1 })).toBeNull();
+  });
+  it('summarises the pilot', () => {
+    const c = costSummary([
+      { ...base, mode: 'baseline', total_tokens: 690287, input_tokens: 683029, output_tokens: 7258 },
+      { ...base, mode: 'meko', total_tokens: 302637, input_tokens: 298476, output_tokens: 4161 },
+    ]);
+    expect(c.perRun.baseline).toBeCloseTo(1.4386, 3);
+    expect(c.perRun.meko).toBeCloseTo(0.6386, 3);
+    expect(c.savedPct).toBeCloseTo(55.6, 0);
+    expect(c.estimated).toBe(true);
+  });
+});
+
+describe('timeline', () => {
+  it('labels agents and sorts oldest first', () => {
+    expect(agentLabel('claude_code:onecontext')).toBe('Claude Code');
+    expect(agentLabel('codex:onecontext')).toBe('Codex');
+    const t = sortTimeline([
+      { agent: 'codex', text: 'b', created_at: '2026-12-09T16:00:00Z', state: 'shared' },
+      { agent: 'claude_code', text: 'a', created_at: '2026-12-09T15:00:00Z', state: 'learning' },
+    ]);
+    expect(t.map((e) => e.text)).toEqual(['a', 'b']);
   });
 });

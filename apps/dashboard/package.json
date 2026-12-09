@@ -8,7 +8,8 @@
     "build": "node scripts/snapshot.ts && tsc -p tsconfig.json --noEmit && vite build && vite build --ssr src/entry-server.tsx --outDir dist-ssr && node scripts/prerender.mjs",
     "lint": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "snapshot": "node scripts/snapshot.ts"
+    "snapshot": "node scripts/snapshot.ts",
+    "memory:snapshot": "node scripts/memory-snapshot.ts"
   },
   "dependencies": {
     "postgres": "^4.2.0",

@@ -10,18 +10,25 @@ const db = (): ReturnType<typeof postgres> => {
   return sql;
 };
 
+async function sequential<T>(fns: (() => PromiseLike<T>)[]): Promise<T[]> {
+  const out: T[] = [];
+  for (const f of fns) out.push(await f());
+  return out;
+}
+
 export default async function handler(_req: VercelRequest, res: VercelResponse): Promise<void> {
   try {
     const s = db();
-    const [byMode, byTask, byRule, runs] = await Promise.all([
-      s`select mode, agent, runs::int, avg_tokens::int, avg_violations::float, pct_tests_passed::float from onecontext.v_bench_summary order by agent, mode`,
-      s`select r.task_id, t.title, r.mode, round(avg(r.total_tokens))::int as avg_tokens, count(*)::int as runs
+    // Sequential on purpose: pipelining several queries on one connection hangs behind Supabase's transaction pooler.
+    const [byMode, byTask, byRule, runs] = await sequential([
+      () => s`select mode, agent, runs::int, avg_tokens::int, avg_violations::float, pct_tests_passed::float from onecontext.v_bench_summary order by agent, mode`,
+      () => s`select r.task_id, t.title, r.mode, round(avg(r.total_tokens))::int as avg_tokens, count(*)::int as runs
         from onecontext.bench_runs r join onecontext.bench_tasks t on t.id = r.task_id
         where r.finished_at is not null group by r.task_id, t.title, r.mode order by r.task_id, r.mode`,
-      s`select v.rule_id, r.mode, count(*)::int as violations
+      () => s`select v.rule_id, r.mode, count(*)::int as violations
         from onecontext.rule_violations v join onecontext.bench_runs r on r.id = v.run_id
         group by v.rule_id, r.mode order by v.rule_id, r.mode`,
-      s`select r.task_id, r.mode, r.agent, r.total_tokens, r.tests_passed, r.finished_at,
+      () => s`select r.task_id, r.mode, r.agent, r.total_tokens, r.tests_passed, r.finished_at,
                (select count(*)::int from onecontext.rule_violations v where v.run_id = r.id) as violations
         from onecontext.bench_runs r where r.finished_at is not null order by r.finished_at desc limit 200`,
     ]);

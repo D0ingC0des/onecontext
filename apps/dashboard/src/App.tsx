@@ -171,7 +171,7 @@ export function App({ initial }: { initial: Summary }): ReactElement {
         <h2>Runs</h2>
         <div className="table-wrap" tabIndex={0} aria-label="Runs table, scrolls sideways">
           <table>
-            <thead><tr><th>Task</th><th>Agent</th><th>Mode</th><th className="num">Tokens</th><th className="num">Violations</th><th>Tests</th><th className="hide-sm">Finished (UTC)</th></tr></thead>
+            <thead><tr><th>Task</th><th>Agent</th><th>Mode</th><th className="num">Tokens</th><th className="num"><span className="hide-sm">Violations</span><abbr className="show-sm" title="Violations">Viol.</abbr></th><th>Tests</th><th className="hide-sm">Finished (UTC)</th></tr></thead>
             <tbody>
               {data.runs.map((r, i) => (
                 <tr key={i}>

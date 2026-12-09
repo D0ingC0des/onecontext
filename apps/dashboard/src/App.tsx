@@ -57,6 +57,26 @@ function Tile({ label, value, note, accent }: { label: string; value: string; no
   );
 }
 
+/** Light/dark switch. The choice is stored; without one the page follows the system setting (script in index.html). */
+function ThemeToggle(): ReactElement {
+  const [dark, setDark] = useState<boolean | null>(null);
+  useEffect(() => {
+    const t = document.documentElement.dataset.theme;
+    setDark(t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
+  }, []);
+  const toggle = (): void => {
+    const next = !dark;
+    setDark(next);
+    document.documentElement.dataset.theme = next ? 'dark' : 'light';
+    try { localStorage.setItem('theme', next ? 'dark' : 'light'); } catch { /* private mode */ }
+  };
+  return (
+    <button type="button" className="theme-toggle" onClick={toggle} aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} title="Toggle dark mode">
+      <span aria-hidden="true">{dark ? '☀' : '☾'}</span>
+    </button>
+  );
+}
+
 const REPO = 'https://github.com/D0ingC0des/onecontext';
 
 export function App({ initial }: { initial: Summary }): ReactElement {
@@ -83,6 +103,7 @@ export function App({ initial }: { initial: Summary }): ReactElement {
   return (
     <main className="page">
       <header className="hero">
+        <ThemeToggle />
         <p className="eyebrow"><img src="/favicon.svg" width="20" height="20" alt="" /> OneContext · ContextCon 2027, theme 1</p>
         <h1>One shared memory for Claude Code and Codex</h1>
         <p className="lede">

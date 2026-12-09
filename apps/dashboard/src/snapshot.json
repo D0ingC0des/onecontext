@@ -1,0 +1,57 @@
+{
+ "byMode": [
+  {
+   "mode": "baseline",
+   "agent": "claude",
+   "runs": 1,
+   "avg_tokens": 690287,
+   "avg_violations": 0,
+   "pct_tests_passed": 100
+  },
+  {
+   "mode": "meko",
+   "agent": "claude",
+   "runs": 1,
+   "avg_tokens": 302637,
+   "avg_violations": 0,
+   "pct_tests_passed": 100
+  }
+ ],
+ "byTask": [
+  {
+   "task_id": "T04",
+   "title": "Rename a project",
+   "mode": "baseline",
+   "avg_tokens": 690287,
+   "runs": 1
+  },
+  {
+   "task_id": "T04",
+   "title": "Rename a project",
+   "mode": "meko",
+   "avg_tokens": 302637,
+   "runs": 1
+  }
+ ],
+ "byRule": [],
+ "runs": [
+  {
+   "task_id": "T04",
+   "mode": "meko",
+   "agent": "claude",
+   "total_tokens": 302637,
+   "tests_passed": true,
+   "finished_at": "2026-12-09T16:39:27.467Z",
+   "violations": 0
+  },
+  {
+   "task_id": "T04",
+   "mode": "baseline",
+   "agent": "claude",
+   "total_tokens": 690287,
+   "tests_passed": true,
+   "finished_at": "2026-12-09T16:38:34.319Z",
+   "violations": 0
+  }
+ ]
+}

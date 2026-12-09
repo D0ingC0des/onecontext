@@ -69,3 +69,14 @@ th { color: var(--text-secondary); font-weight: 600; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 footer { margin-top: 24px; }
 @media (max-width: 640px) { .bar-group { grid-template-columns: 1fr; gap: 4px; } }
+
+.ctas { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
+.btn { display: inline-flex; align-items: center; min-height: 40px; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-1); text-decoration: none; font-weight: 600; font-size: 14px; }
+.btn:hover { border-color: var(--text-secondary); }
+.btn-primary { background: var(--text-primary); color: var(--surface-1); border-color: var(--text-primary); }
+.btn-primary:hover { opacity: .9; }
+.steps { margin: 10px 0; padding-left: 20px; display: grid; gap: 8px; max-width: 760px; }
+.section-title { margin: 24px 0 0; font-size: 20px; }
+.anchor { scroll-margin-top: 16px; }
+#how-it-works { margin-top: 20px; }
+.cta-end p { max-width: 760px; }

@@ -51,19 +51,18 @@ function Tile({ label, value, note }: { label: string; value: string; note?: str
   );
 }
 
-export function App(): ReactElement {
-  const [data, setData] = useState<Summary | null>(null);
-  const [error, setError] = useState<string | null>(null);
+const REPO = 'https://github.com/D0ingC0des/onecontext';
 
+export function App({ initial }: { initial: Summary }): ReactElement {
+  const [data, setData] = useState<Summary>(initial);
+
+  // The page ships prerendered with a build-time snapshot; this only refreshes it with newer runs.
   useEffect(() => {
     fetch('/api/summary')
-      .then(async (r) => (r.ok ? ((await r.json()) as Summary) : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then(setData)
-      .catch((e: Error) => setError(e.message));
+      .then(async (r) => (r.ok ? ((await r.json()) as Summary) : null))
+      .then((d) => { if (d && d.runs.length) setData(d); })
+      .catch(() => undefined);
   }, []);
-
-  if (error) return <main className="page"><p className="error">Could not load results ({error}).</p></main>;
-  if (!data) return <main className="page"><p className="muted">Loading results…</p></main>;
 
   const h = headline(data.byMode);
   const tasks = pairByTask(data.byTask).map((t) => ({ key: t.task_id, label: `${t.task_id} · ${t.title}`, baseline: t.baseline, meko: t.meko }));
@@ -73,15 +72,33 @@ export function App(): ReactElement {
   return (
     <main className="page">
       <header>
-        <p className="eyebrow">OneContext · ContextCon theme 1</p>
-        <h1>Same tasks, with and without a shared team memory</h1>
+        <p className="eyebrow">OneContext · ContextCon 2027, theme 1: One Memory, Every Coding Agent</p>
+        <h1>OneContext: one shared memory for Claude Code and Codex</h1>
         <p className="lede">
-          Claude Code and Codex implement the same features in a clean copy of the repo. <strong>Without Meko</strong>, each tool
-          only has its own partial notes file. <strong>With Meko</strong>, both read the team's standards and decisions from one
-          datapack. Each run is scored by lint rules, tests and the agent's own token report.
+          Coding agents forget your team's rules between sessions, and each tool keeps its own notes. OneContext puts the style
+          guide, the architecture decisions and every correction into one <strong>Meko</strong> datapack that Claude Code, Codex
+          and a PR review agent all read and write. This page measures what that changes: the same tasks, run with and without
+          the shared memory.
         </p>
+        <div className="ctas">
+          <a className="btn btn-primary" href={REPO}>View the code on GitHub</a>
+          <a className="btn" href="#how-it-works">How it works</a>
+          <a className="btn" href="#results">See the results</a>
+        </div>
         {pilot && <p className="banner">Pilot data: {h.runs} run(s) so far. The full benchmark (10 tasks × 2 modes × 2 agents) runs in January.</p>}
       </header>
+
+      <section id="how-it-works" className="card anchor">
+        <h2>How it works</h2>
+        <ol className="steps">
+          <li><strong>One memory.</strong> The team's style guide, API conventions and eight architecture decisions live in a Meko knowledge base. Decisions and corrections made in any session are saved as shared memories.</li>
+          <li><strong>Every agent reads it.</strong> Claude Code and Codex call Meko's context search before writing code, so a rule taught to one agent is known by the other in the next session.</li>
+          <li><strong>Reviews cite it.</strong> A review agent checks each pull request against that memory and quotes the rule it found, then learns from the fixes that get merged.</li>
+        </ol>
+        <p className="muted">Benchmark method: each run starts from a fresh git worktree. <strong>Without Meko</strong>, each tool only has its own partial notes file. <strong>With Meko</strong>, both read the same datapack. Runs are scored by the project's lint rules, its tests and the agent's own token report.</p>
+      </section>
+
+      <h2 id="results" className="section-title anchor">Results</h2>
 
       <section className="tiles" aria-label="Headline results">
         <Tile label="Fewer tokens with Meko" value={h.tokenReductionPct === null ? '–' : `${Math.round(h.tokenReductionPct)}%`} note={`${fmtK(h.tokens.meko)} vs ${fmtK(h.tokens.baseline)} per task`} />
@@ -120,8 +137,14 @@ export function App(): ReactElement {
         </div>
       </section>
 
+      <section className="card cta-end">
+        <h2>Try it on your own repo</h2>
+        <p>Point Claude Code and Codex at one Meko datapack, upload your conventions, and let every agent start from what the team already decided.</p>
+        <a className="btn btn-primary" href={`${REPO}#readme`}>Read the setup guide</a>
+      </section>
+
       <footer className="muted">
-        Source and method: <a href="https://github.com/D0ingC0des/onecontext">github.com/D0ingC0des/onecontext</a> (packages/bench).
+        Source and benchmark method: <a href={REPO}>github.com/D0ingC0des/onecontext</a> (packages/bench). Built for ContextCon 2027 with Meko by YugabyteDB.
       </footer>
     </main>
   );

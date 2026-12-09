@@ -1,0 +1,8 @@
+[
+ {
+  "agent": "claude_code:onecontext",
+  "text": "ADR-001 (TaskAPI): API errors must always be returned as JSON { code, message } with the correct HTTP status; handlers never throw raw errors.",
+  "created_at": "2026-12-09T15:19:14.573527Z",
+  "state": "learning"
+ }
+]

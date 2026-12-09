@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactElement } from 'react';
-import { fmtInt, fmtK, headline, pairByRule, pairByTask, type Mode, type Summary } from './model.js';
+import { agentLabel, costSummary, fmtInt, fmtK, fmtUsd, headline, LIST_PRICE, pairByRule, pairByTask, sortTimeline, type MemoryEvent, type Mode, type Summary } from './model.js';
+import memorySnapshot from './memory.json';
 
 const MODE_LABEL: Record<Mode, string> = { baseline: 'Without Meko', meko: 'With Meko' };
 
@@ -99,6 +100,8 @@ export function App({ initial }: { initial: Summary }): ReactElement {
   const v = h.violations; const t = h.testsPassedPct;
   const qualityValue = v.meko === 0 && v.baseline === 0 && t.meko === 100 && t.baseline === 100 ? 'All clear' : `${fmtDec(v.meko)} vs ${fmtDec(v.baseline)}`;
   const pilot = h.runs < 20;
+  const cost = costSummary(data.runs);
+  const timeline = sortTimeline(memorySnapshot as MemoryEvent[]);
 
   return (
     <main className="page">
@@ -142,6 +145,7 @@ export function App({ initial }: { initial: Summary }): ReactElement {
       <section className="tiles" aria-label="Headline results">
         <Tile accent label="Fewer tokens with Meko" value={h.tokenReductionPct === null ? '–' : `${Math.round(h.tokenReductionPct)}%`} note={`${fmtK(h.tokens.meko)} vs ${fmtK(h.tokens.baseline)} per task · ${tasks.length} task(s), ${h.runs} run(s)`} />
         <Tile label="Quality" value={qualityValue} note={`violations per run ${fmtDec(h.violations.meko)} vs ${fmtDec(h.violations.baseline)}; tests passing ${fmtInt(h.testsPassedPct.meko)}% vs ${fmtInt(h.testsPassedPct.baseline)}% (with vs without Meko)`} />
+        <Tile label="Cost per task" value={cost.savedPerRunUsd === null ? '–' : `${fmtUsd(cost.savedPerRunUsd)} saved`} note={`${fmtUsd(cost.perRun.meko)} vs ${fmtUsd(cost.perRun.baseline)} per run (with vs without Meko)${cost.estimated ? ' · estimated at list price, see below' : ''}`} />
         <Tile label="Coverage" value={`${tasks.length} / 10 tasks`} note={`${h.runs} run(s), agents: ${agents}`} />
       </section>
 
@@ -165,6 +169,40 @@ export function App({ initial }: { initial: Summary }): ReactElement {
         ) : (
           <PairedBars rows={rules} format={(n) => fmtInt(n)} unit="violations" />
         )}
+      </section>
+
+      <section className="card">
+        <h2>What the savings are worth</h2>
+        <p className="muted">
+          With Meko a run cost <strong>{fmtUsd(cost.perRun.meko)}</strong> against <strong>{fmtUsd(cost.perRun.baseline)}</strong> without it
+          {cost.savedPct === null ? '.' : <>, <strong>{Math.round(cost.savedPct)}% less</strong>.</>}
+          {cost.savedPerRunUsd !== null && <> For a team running 50 agent tasks a day, that is about <strong>{fmtUsd(cost.savedPerRunUsd * 50 * 22)}</strong> a month.</>}
+        </p>
+        <p className="muted small">
+          {cost.estimated
+            ? `Pilot runs were recorded before per-run cost was stored, so they are priced at the bench model's list price (Claude Sonnet 5.5: $${LIST_PRICE.input} per million input tokens, $${LIST_PRICE.output} per million output) with no cache discount. That is an upper bound. Benchmark runs use the cost Claude Code reports.`
+            : 'Cost as reported by Claude Code for each run, cache pricing included.'}
+        </p>
+      </section>
+
+      <section className="card" id="memory">
+        <h2>Shared memory timeline</h2>
+        <p className="muted">What each agent taught the team's Meko datapack, and when. A learning stays private until a person promotes it; then every agent reads it.</p>
+        {timeline.length === 0 ? <p className="empty-note">No memories yet.</p> : (
+          <ol className="timeline">
+            {timeline.map((e, i) => (
+              <li key={i} className={`tl-item tl-${e.state}`}>
+                <div className="tl-meta">
+                  <span className="tl-agent">{agentLabel(e.agent)}</span>
+                  <span className={`tl-badge tl-badge-${e.state}`}>{e.state === 'shared' ? 'shared with every agent' : 'learning, waiting for review'}</span>
+                  <time dateTime={e.created_at} className="muted">{e.created_at.slice(0, 16).replace('T', ' ')} UTC</time>
+                </div>
+                <p className="tl-text">{e.text}</p>
+              </li>
+            ))}
+          </ol>
+        )}
+        {timeline.length < 5 && <p className="empty-note">The timeline fills up as Claude Code, Codex and the review agent learn during the January benchmark.</p>}
       </section>
 
       <section className="card">

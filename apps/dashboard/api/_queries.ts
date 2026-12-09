@@ -12,7 +12,7 @@ export async function loadSummary(s: Sql): Promise<Record<'byMode' | 'byTask' | 
   const byRule = await s`select v.rule_id, r.mode, count(*)::int as violations
     from onecontext.rule_violations v join onecontext.bench_runs r on r.id = v.run_id
     group by v.rule_id, r.mode order by v.rule_id, r.mode`;
-  const runs = await s`select r.task_id, r.mode, r.agent, r.total_tokens, r.tests_passed, r.finished_at,
+  const runs = await s`select r.task_id, r.mode, r.agent, r.input_tokens, r.output_tokens, r.cost_usd::float as cost_usd, r.total_tokens, r.tests_passed, r.finished_at,
            (select count(*)::int from onecontext.rule_violations v where v.run_id = r.id) as violations
     from onecontext.bench_runs r where r.finished_at is not null order by r.finished_at desc limit 200`;
   return { byMode: [...byMode], byTask: [...byTask], byRule: [...byRule], runs: [...runs] };

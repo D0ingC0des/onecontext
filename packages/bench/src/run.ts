@@ -148,7 +148,7 @@ for (let rep = 1; rep <= repeat; rep++) {
           const rec = {
             run_id: runId, task_id: task.id, title: task.title, spec: task.spec, rules: task.rules, agent, mode, rep,
             started_at: started, finished_at: new Date().toISOString(),
-            input_tokens: usage.input_tokens, output_tokens: usage.output_tokens, total_tokens: usage.input_tokens + usage.output_tokens,
+            input_tokens: usage.input_tokens, output_tokens: usage.output_tokens, total_tokens: usage.input_tokens + usage.output_tokens, cost_usd: usage.cost_usd ?? null,
             tests_passed: ev.testsPassed, files_changed: ev.changed.length,
           };
           await save(rec, ev.violations);

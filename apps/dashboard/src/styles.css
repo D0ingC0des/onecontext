@@ -80,3 +80,8 @@ footer { margin-top: 24px; }
 .anchor { scroll-margin-top: 16px; }
 #how-it-works { margin-top: 20px; }
 .cta-end p { max-width: 760px; }
+
+.footer { border-top: 1px solid var(--border); padding-top: 16px; }
+.author { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+.author img { border-radius: 50%; flex: none; }
+.author-links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 2px; }

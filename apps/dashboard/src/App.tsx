@@ -143,8 +143,22 @@ export function App({ initial }: { initial: Summary }): ReactElement {
         <a className="btn btn-primary" href={`${REPO}#readme`}>Read the setup guide</a>
       </section>
 
-      <footer className="muted">
-        Source and benchmark method: <a href={REPO}>github.com/D0ingC0des/onecontext</a> (packages/bench). Built for ContextCon 2027 with Meko by YugabyteDB.
+      <footer className="footer">
+        <div className="author">
+          <img src="/inovatech-wolf.png" width="40" height="40" alt="InovaTech Web IA wolf mascot" loading="lazy" />
+          <div>
+            <div>Built by <a href="https://inovatechwebia.com.br" rel="author">InovaTech Web IA</a></div>
+            <div className="author-links muted">
+              <a href="https://inovatechwebia.com.br">Website</a>
+              <a href="https://www.linkedin.com/company/inovatech-web-ia">LinkedIn</a>
+              <a href="https://www.instagram.com/inovatechwebia">Instagram</a>
+              <a href={REPO}>GitHub</a>
+            </div>
+          </div>
+        </div>
+        <p className="muted">
+          Source and benchmark method: <a href={REPO}>github.com/D0ingC0des/onecontext</a> (packages/bench). Built for ContextCon 2027 with Meko by YugabyteDB.
+        </p>
       </footer>
     </main>
   );

@@ -13,6 +13,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { saveRun, type RunRecord } from './db.js';
 import { testViolation, usageFromClaude, usageFromCodex, violationsFromEslint, type Usage, type Violation } from './score.js';
 
 type Mode = 'baseline' | 'meko';
@@ -118,28 +119,9 @@ function cleanup(wt: string): void {
   try { sh('git', ['worktree', 'remove', '--force', wt], ROOT); } catch { rmSync(wt, { recursive: true, force: true }); }
 }
 
-async function save(rec: Record<string, unknown>, violations: Violation[]): Promise<void> {
+async function save(rec: RunRecord, violations: Violation[]): Promise<void> {
   appendFileSync(join(RESULTS, 'runs.jsonl'), JSON.stringify({ ...rec, violations }) + '\n');
-  const url = process.env.DATABASE_URL;
-  if (!url) return;
-  const { default: postgres } = await import('postgres');
-  const sql = postgres(url, { prepare: false, max: 1 });
-  try {
-    await sql`insert into onecontext.bench_tasks (id, title, spec_md, rules_exercised)
-              values (${rec.task_id as string}, ${rec.title as string}, ${rec.spec as string}, ${rec.rules as string[]})
-              on conflict (id) do update set title = excluded.title, spec_md = excluded.spec_md, rules_exercised = excluded.rules_exercised`;
-    const [run] = await sql<{ id: string }[]>`
-      insert into onecontext.bench_runs (task_id, mode, agent, started_at, finished_at, input_tokens, output_tokens, total_tokens, prompts_count, rework_rounds, tests_passed)
-      values (${rec.task_id as string}, ${rec.mode as string}, ${rec.agent as string}, ${rec.started_at as string}, ${rec.finished_at as string},
-              ${rec.input_tokens as number}, ${rec.output_tokens as number}, ${rec.total_tokens as number}, 1, 0, ${rec.tests_passed as boolean})
-      returning id`;
-    for (const v of violations) {
-      await sql`insert into onecontext.rule_violations (run_id, rule_id, source, file, line, detail)
-                values (${run!.id}, ${v.rule_id}, ${v.source}, ${v.file}, ${v.line}, ${v.detail.slice(0, 500)})`;
-    }
-  } finally {
-    await sql.end();
-  }
+  if (process.env.DATABASE_URL) await saveRun(process.env.DATABASE_URL, rec, violations);
 }
 
 const tasks = (JSON.parse(readFileSync(join(ROOT, 'bench', 'tasks.json'), 'utf8')) as Task[])

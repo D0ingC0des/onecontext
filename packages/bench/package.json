@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "bench": "tsx src/run.ts",
-    "report": "tsx src/report.ts",
+    "import": "tsx src/import.ts",
     "test": "vitest run",
     "lint": "tsc -p tsconfig.json --noEmit"
   },

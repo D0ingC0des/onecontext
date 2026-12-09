@@ -1,0 +1,26 @@
+name: onecontext-review
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    # Advisory until the Anthropic API account has credits; never blocks the merge on its own.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Review PR against team memory (Meko)
+        working-directory: packages/review-agent
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MEKO_API_KEY: ${{ secrets.MEKO_API_KEY }}
+          MEKO_DATAPACK_ID: d6065d5f-c144-41a4-aef2-62a1b6f9e641
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: pnpm review --pr ${{ github.event.pull_request.number }}

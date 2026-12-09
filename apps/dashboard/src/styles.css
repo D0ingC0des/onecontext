@@ -144,3 +144,6 @@ h1 { font-size: clamp(30px, 5vw, 44px); letter-spacing: -.02em; line-height: 1.1
 .hero-num { color: var(--accent-text); }
 .method a { color: var(--accent-text); text-underline-offset: 3px; }
 .method a::after { content: " →"; }
+.show-sm { display: none; }
+abbr.show-sm { text-decoration: none; }
+@media (max-width: 640px) { .show-sm { display: inline; } }

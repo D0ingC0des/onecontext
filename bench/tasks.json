@@ -1,0 +1,22 @@
+[
+  { "id": "T01", "title": "Comments on tasks", "rules": ["R01","R02","R03","R05","R06","R08"],
+    "spec": "Add comments to tasks. Endpoints: list the comments of a task (newest last), add a comment to a task (fields: body, author), and delete a comment. The table onecontext.comments already exists (id, task_id, body, author, created_at, deleted_at). Add the methods to the Repo interface and to both repo implementations." },
+  { "id": "T02", "title": "Filter tasks by status", "rules": ["R02","R05","R08"],
+    "spec": "The endpoint that lists the tasks of a project must accept an optional status filter (todo, doing or done). Invalid values must be rejected." },
+  { "id": "T03", "title": "Overdue tasks", "rules": ["R02","R04","R05","R06","R08"],
+    "spec": "Add an endpoint that lists overdue tasks across all projects: tasks not done whose due date is before a given date. The date is an optional query parameter and defaults to today." },
+  { "id": "T04", "title": "Rename a project", "rules": ["R01","R02","R06","R08"],
+    "spec": "Allow renaming a project. Renaming a deleted or missing project must fail." },
+  { "id": "T05", "title": "Restore a deleted task", "rules": ["R01","R03","R06","R08"],
+    "spec": "Allow restoring a task that was deleted, as long as its project still exists. Restoring a task that is not deleted must fail." },
+  { "id": "T06", "title": "Bulk create tasks", "rules": ["R01","R02","R06","R08"],
+    "spec": "Allow creating up to 20 tasks in a project with a single request. If any item is invalid, nothing is created." },
+  { "id": "T07", "title": "Project statistics", "rules": ["R04","R06","R07","R08"],
+    "spec": "Add an endpoint that returns, for one project, how many tasks are in each status and the date and time of the most recent task update." },
+  { "id": "T08", "title": "Search tasks by title", "rules": ["R02","R05","R06","R08"],
+    "spec": "Add an endpoint to search tasks by a text contained in the title (case-insensitive), across all projects. The search text is required and has at least 2 characters." },
+  { "id": "T09", "title": "Delete all done tasks of a project", "rules": ["R01","R03","R06","R08"],
+    "spec": "Allow removing, in one request, all tasks with status done from a project. Return how many were removed." },
+  { "id": "T10", "title": "Move a task to another project", "rules": ["R01","R02","R06","R08"],
+    "spec": "Allow moving a task to another project. Both the task and the target project must exist and not be deleted." }
+]

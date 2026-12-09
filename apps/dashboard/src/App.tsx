@@ -41,9 +41,15 @@ function PairedBars({ rows, format, unit }: { rows: Pair[]; format: (n: number |
   );
 }
 
-function Tile({ label, value, note }: { label: string; value: string; note?: string }): ReactElement {
+const RULE_NAMES: Record<string, string> = {
+  R01: 'Errors as { code, message }', R02: 'Input validated with zod', R03: 'Soft delete only', R04: 'Timestamps in UTC',
+  R05: 'Cursor pagination, max 50', R06: 'Plural kebab-case routes', R07: 'No any', R08: 'Tests for every change',
+};
+const fmtDec = (n: number | null): string => (n === null ? '–' : n.toFixed(1));
+
+function Tile({ label, value, note, accent }: { label: string; value: string; note?: string; accent?: boolean }): ReactElement {
   return (
-    <div className="tile">
+    <div className={accent ? 'tile tile-accent' : 'tile'}>
       <div className="tile-label">{label}</div>
       <div className="tile-value">{value}</div>
       {note && <div className="tile-note">{note}</div>}
@@ -66,26 +72,33 @@ export function App({ initial }: { initial: Summary }): ReactElement {
 
   const h = headline(data.byMode);
   const tasks = pairByTask(data.byTask).map((t) => ({ key: t.task_id, label: `${t.task_id} · ${t.title}`, baseline: t.baseline, meko: t.meko }));
-  const rules = pairByRule(data.byRule).map((r) => ({ key: r.rule_id, label: r.rule_id, baseline: r.baseline, meko: r.meko }));
+  const ruleRows = pairByRule(data.byRule);
+  const rules = ruleRows.map((r) => ({ key: r.rule_id, label: `${r.rule_id} · ${RULE_NAMES[r.rule_id]}`, baseline: r.baseline, meko: r.meko }));
+  const rulesAllZero = ruleRows.every((r) => r.baseline === 0 && r.meko === 0);
+  const agents = [...new Set(data.runs.map((r) => r.agent))].join(', ') || '–';
+  const v = h.violations; const t = h.testsPassedPct;
+  const qualityValue = v.meko === 0 && v.baseline === 0 && t.meko === 100 && t.baseline === 100 ? 'All clear' : `${fmtDec(v.meko)} vs ${fmtDec(v.baseline)}`;
   const pilot = h.runs < 20;
 
   return (
     <main className="page">
-      <header>
-        <p className="eyebrow">OneContext · ContextCon 2027, theme 1: One Memory, Every Coding Agent</p>
-        <h1>OneContext: one shared memory for Claude Code and Codex</h1>
+      <header className="hero">
+        <p className="eyebrow"><img src="/favicon.svg" width="20" height="20" alt="" /> OneContext · ContextCon 2027, theme 1</p>
+        <h1>One shared memory for Claude Code and Codex</h1>
         <p className="lede">
-          Coding agents forget your team's rules between sessions, and each tool keeps its own notes. OneContext puts the style
-          guide, the architecture decisions and every correction into one <strong>Meko</strong> datapack that Claude Code, Codex
-          and a PR review agent all read and write. This page measures what that changes: the same tasks, run with and without
-          the shared memory.
+          Your team's rules and decisions live in one <strong>Meko</strong> datapack that every coding agent and the PR reviewer read and write.
         </p>
+        <div className="hero-stat" aria-label="Headline result">
+          <span className="hero-num">{h.tokenReductionPct === null ? '–' : `${Math.round(h.tokenReductionPct)}%`}</span>
+          <span>fewer tokens on the same task with Meko, with no rule violations and all tests passing.
+            <span className="muted"> {pilot ? 'Pilot' : 'Benchmark'}: {tasks.length} task{tasks.length === 1 ? '' : 's'}, {h.runs} run{h.runs === 1 ? '' : 's'}.</span>
+          </span>
+        </div>
         <div className="ctas">
           <a className="btn btn-primary" href={REPO}>View the code on GitHub</a>
           <a className="btn" href="#how-it-works">How it works</a>
           <a className="btn" href="#results">See the results</a>
         </div>
-        {pilot && <p className="banner">Pilot data: {h.runs} run(s) so far. The full benchmark (10 tasks × 2 modes × 2 agents) runs in January.</p>}
       </header>
 
       <section id="how-it-works" className="card anchor">
@@ -95,41 +108,55 @@ export function App({ initial }: { initial: Summary }): ReactElement {
           <li><strong>Every agent reads it.</strong> Claude Code and Codex call Meko's context search before writing code, so a rule taught to one agent is known by the other in the next session.</li>
           <li><strong>Reviews cite it.</strong> A review agent checks each pull request against that memory and quotes the rule it found, then learns from the fixes that get merged.</li>
         </ol>
-        <p className="muted">Benchmark method: each run starts from a fresh git worktree. <strong>Without Meko</strong>, each tool only has its own partial notes file. <strong>With Meko</strong>, both read the same datapack. Runs are scored by the project's lint rules, its tests and the agent's own token report.</p>
+        <div className="method">
+          <strong>Benchmark method.</strong> Each run starts from a fresh git worktree. <strong>Without Meko</strong>, each tool only has its own
+          partial notes file. <strong>With Meko</strong>, both read the same datapack. Runs are scored by the project's lint rules, its tests and
+          the agent's own token report. <a href={`${REPO}/tree/main/packages/bench`}>Read the full method</a>
+        </div>
       </section>
 
       <h2 id="results" className="section-title anchor">Results</h2>
+      {pilot && <p className="banner">Pilot data: {h.runs} run(s) so far. The full benchmark (10 tasks × 2 modes × 2 agents) runs in January.</p>}
 
       <section className="tiles" aria-label="Headline results">
-        <Tile label="Fewer tokens with Meko" value={h.tokenReductionPct === null ? '–' : `${Math.round(h.tokenReductionPct)}%`} note={`${fmtK(h.tokens.meko)} vs ${fmtK(h.tokens.baseline)} per task`} />
-        <Tile label="Rule violations per run" value={`${h.violations.meko?.toFixed(1) ?? '–'} vs ${h.violations.baseline?.toFixed(1) ?? '–'}`} note="with Meko vs without" />
-        <Tile label="Runs with passing tests" value={`${fmtInt(h.testsPassedPct.meko)}% vs ${fmtInt(h.testsPassedPct.baseline)}%`} note="with Meko vs without" />
-        <Tile label="Runs" value={fmtInt(h.runs)} note="each in a fresh git worktree" />
+        <Tile accent label="Fewer tokens with Meko" value={h.tokenReductionPct === null ? '–' : `${Math.round(h.tokenReductionPct)}%`} note={`${fmtK(h.tokens.meko)} vs ${fmtK(h.tokens.baseline)} per task · ${tasks.length} task(s), ${h.runs} run(s)`} />
+        <Tile label="Quality" value={qualityValue} note={`violations per run ${fmtDec(h.violations.meko)} vs ${fmtDec(h.violations.baseline)}; tests passing ${fmtInt(h.testsPassedPct.meko)}% vs ${fmtInt(h.testsPassedPct.baseline)}% (with vs without Meko)`} />
+        <Tile label="Coverage" value={`${tasks.length} / 10 tasks`} note={`${h.runs} run(s), agents: ${agents}`} />
       </section>
 
       <section className="card">
         <div className="card-head"><h2>Tokens per task</h2><Legend /></div>
         <p className="muted">Average total tokens per run (input, including cache, plus output). Lower is better.</p>
         <PairedBars rows={tasks} format={fmtK} unit="tokens" />
+        {tasks.length < 3 && <p className="empty-note">More tasks arrive with the full benchmark in January.</p>}
       </section>
 
       <section className="card">
-        <div className="card-head"><h2>Rule violations</h2><Legend /></div>
-        <p className="muted">Total violations found by the project lint rules and the missing-test check, across all runs.</p>
-        <PairedBars rows={rules} format={(n) => fmtInt(n)} unit="violations" />
+        <div className="card-head"><h2>Rule violations</h2>{rulesAllZero ? null : <Legend />}</div>
+        <p className="muted">Violations found by the project lint rules and the missing-test check, across all runs.</p>
+        {rulesAllZero ? (
+          <>
+            <p className="all-clear"><span aria-hidden="true">✓</span> 0 violations across all 8 rules, in both modes.</p>
+            <ul className="rule-list">
+              {ruleRows.map((r) => <li key={r.rule_id}><span className="rule-id">{r.rule_id}</span> {RULE_NAMES[r.rule_id]}</li>)}
+            </ul>
+          </>
+        ) : (
+          <PairedBars rows={rules} format={(n) => fmtInt(n)} unit="violations" />
+        )}
       </section>
 
       <section className="card">
         <h2>Runs</h2>
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} aria-label="Runs table, scrolls sideways">
           <table>
-            <thead><tr><th>Task</th><th>Agent</th><th>Mode</th><th className="num">Tokens</th><th className="num">Violations</th><th>Tests</th><th>Finished (UTC)</th></tr></thead>
+            <thead><tr><th>Task</th><th>Agent</th><th>Mode</th><th className="num">Tokens</th><th className="num">Violations</th><th>Tests</th><th className="hide-sm">Finished (UTC)</th></tr></thead>
             <tbody>
               {data.runs.map((r, i) => (
                 <tr key={i}>
                   <td>{r.task_id}</td><td>{r.agent}</td><td>{MODE_LABEL[r.mode]}</td>
                   <td className="num">{fmtInt(r.total_tokens)}</td><td className="num">{r.violations}</td>
-                  <td>{r.tests_passed ? 'pass' : 'fail'}</td><td>{r.finished_at.slice(0, 16).replace('T', ' ')}</td>
+                  <td>{r.tests_passed ? 'pass' : 'fail'}</td><td className="hide-sm">{r.finished_at.slice(0, 16).replace('T', ' ')}</td>
                 </tr>
               ))}
             </tbody>

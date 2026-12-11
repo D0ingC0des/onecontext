@@ -9,9 +9,11 @@ every coding agent on the team. Do not copy rules into this file; read them from
 - Your agent_id: `codex:onecontext`
 
 ### Protocol
-1. **Start:** `conversation_create` (agent_id above, datapack id above). Reuse its id for every call.
-2. **Before writing code:** `context_search` with the task in one sentence. Follow every rule (R01–R08) and ADR
-   it returns. If the task touches errors, input, deletes, dates, lists, routes, types or tests, search for that
+1. **Start:** `conversation_create` with agent_id, datapack_id and a short `title` for the task (required: Meko answers 500 without it). Reuse its id for every call.
+2. **Before reading or editing any file (required, never skip):** `context_search` with the task in one sentence. Follow every rule (R01–R08) and ADR
+   it returns.
+   Then list the rule ids that apply to this task and apply each one; a change that breaks a returned rule is wrong
+   even if the tests pass. If the task touches an area the results did not cover, run one more `context_search` for it. If the task touches errors, input, deletes, dates, lists, routes, types or tests, search for that
    topic specifically.
 3. **When you make an architecture decision** (new convention, new pattern, a choice between options):
    `memory_add` one sentence, starting with the rule or ADR id if there is one. Add the ADR file in

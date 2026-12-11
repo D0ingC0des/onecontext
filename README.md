@@ -36,7 +36,8 @@ Built for **ContextCon: Remember Everything**, theme 1, *One Memory, Every Codin
 | **A human correction** | Fixed in that chat only, so the same mistake comes back elsewhere | Saved as a memory, so no other agent repeats it |
 | **What gets loaded** | The whole file, on every task, relevant or not | Only what `context_search` returns for the task at hand |
 | **Code review** | Reviewer needs its own copy of the rules | The review agent cites the ADR or memory it used, on every PR |
-| **Measured cost** | Pilot task T04 without Meko: 690k tokens | Same task with Meko: 303k tokens (−56%), 0 violations, tests passing |
+| **Team rules followed** (isolated runs on ofetch, a real repo) | 2 of 10 hidden rule checks | 10 of 10, on Sonnet 5.5 and Haiku 5.5 ([results](bench/realworld/ofetch/RESULTS.md)) |
+| **Cost per task** | Lower: no search, fewer turns | About 1.4× to 2.5× higher in these runs: the price of following the rules |
 
 The pilot is a single task. The full benchmark (10 tasks × 2 modes × 2 agents) runs in January, and its
 results replace this line on the [dashboard](https://onecontext-dashboard.vercel.app).

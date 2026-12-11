@@ -11,6 +11,7 @@
 //   meko:     the repo's CLAUDE.md / AGENTS.md (protocol only, no rules) + Meko MCP enabled.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { saveRun, type RunRecord } from './db.js';
 import { assertCanRun, benchTmp, CLAUDE_EXE, claudeArgs, ISOLATED, parseStream, type Trace } from './claude-headless.js';
@@ -89,11 +90,28 @@ function runClaude(wt: string, mode: Mode, text: string): Usage {
   }
 }
 
+/**
+ * Isolated Codex: a fresh CODEX_HOME holding only the login and the Meko server, so the operator's Codex skills,
+ * plugins, memories and history never reach the agent (same reason as --bare for Claude Code).
+ */
+/** Meko searches seen in the last Codex event stream. */
+let lastCodexSearches = 0;
+
+function codexEnv(): NodeJS.ProcessEnv {
+  if (!ISOLATED) return process.env;
+  const home = join(benchTmp(), 'codex-home');
+  mkdirSync(home, { recursive: true });
+  copyFileSync(join(homedir(), '.codex', 'auth.json'), join(home, 'auth.json'));
+  writeFileSync(join(home, 'config.toml'), '[mcp_servers.meko]\nurl = "https://mcp.mekodata.ai/mcp"\nbearer_token_env_var = "MEKO_API_KEY"\ndefault_tools_approval_mode = "approve"\n');
+  return { ...process.env, CODEX_HOME: home };
+}
+
 function runCodex(wt: string, mode: Mode, text: string): Usage {
   const args = ['exec', '--json', '--sandbox', 'workspace-write', '-c', 'approval_policy="never"'];
   if (mode === 'baseline') args.push('-c', 'mcp_servers.meko.enabled=false');
-  const r = spawnSync('codex', [...args, text], { cwd: wt, encoding: 'utf8', timeout: TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024, shell: process.platform === 'win32' });
+  const r = spawnSync('codex', [...args, '-'], { cwd: wt, input: text, encoding: 'utf8', timeout: TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024, shell: process.platform === 'win32', env: codexEnv() });
   if (r.status !== 0) throw new Error(`codex exited ${r.status}: ${r.stderr.slice(0, 400)}`);
+  lastCodexSearches = (r.stdout.match(/"server":"meko","tool":"(context_search|memory_search|knowledgebase_search)"/g) ?? []).length;
   return usageFromCodex(r.stdout);
 }
 
@@ -156,6 +174,7 @@ for (let rep = 1; rep <= repeat; rep++) {
               tool_calls: trace.tools,
               mcp_status: trace.mcpStatus,
             } : {}),
+            ...(agent === 'codex' ? { isolated: ISOLATED, meko_searches: mode === 'meko' ? lastCodexSearches : undefined } : {}),
             patch_path: `bench/results/patches/${runId}.patch`,
           };
           const contamination = agent === 'claude' ? (trace?.contamination ?? []) : [];

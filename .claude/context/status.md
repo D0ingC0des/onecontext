@@ -1,6 +1,6 @@
 # OneContext: project status and working notes
 
-Last updated: 2026-12-11 (PRs #18–#22). Next: real-repo check, Pi /todos #193 (repo candidates asked to Muse).
+Last updated: 2026-12-11 evening (PRs #18–#33). Next: Codex runs, then the January full run.
 
 ## Where things are
 - **Repo:** pnpm monorepo, with `apps/taskapi` (demo API with rules R01–R08), `apps/dashboard` (benchmark page), `packages/meko-client`, `packages/review-agent` and `packages/bench`.
@@ -32,11 +32,20 @@ Last updated: 2026-12-11 (PRs #18–#22). Next: real-repo check, Pi /todos #193 
 - **Deploys:** after a merge, check production. Once, Vercel did not start the production deploy (PR #11) and it had to be triggered by hand.
 
 ## Benchmark
-- **Pilot:** task T04 with Claude, 690,287 tokens without Meko against 302,637 with Meko (−56%), 0 violations, tests passing.
+- **Isolated results (2026-12-11):** see `bench/realworld/ofetch/RESULTS.md`. On ofetch, hidden team-rule checks pass 10/10 with Meko
+  and 2/10 without, on Sonnet 5.5 and Haiku 5.5; cost per task is about 1.4× to 2.5× higher with Meko. On T04 both modes have 0 violations.
+- **Dashboard headline:** rules followed (isolated runs on `claude-sonnet-5-5`, `PRIMARY_MODEL` in `apps/dashboard/src/model.ts`), with cost next to it.
+  Tokens are fresh input + output; prompt-cache reads are in `cache_read_tokens`.
+- **The T04 pilot (−56% tokens) was contaminated** by the operator's config and is shown only as *pilot*.
+- **Running the bench:** needs `ANTHROPIC_API_KEY` (isolated `--bare`), `MEKO_API_KEY`, `DATABASE_URL`; model via `BENCH_CLAUDE_MODEL`.
+  `pnpm bench --tasks T04` (taskapi, saves to the DB) and `pnpm realworld` then `pnpm import:realworld` (ofetch, valid runs only).
+- **Run guards:** a run is invalid if a skill loads, the operator's memory is mentioned, a file write is denied, or a Meko call fails.
+- **Bench traps:** clones live in `BENCH_TMP` (not `os.tmpdir()`, which gives an 8.3 path Claude Code will not write to); Meko answers
+  500 to `conversation_create` without `title`; Codex runs with a fresh `CODEX_HOME` (login + Meko only).
 - **Full run:** scheduled for 2027-01-13/14, with 10 tasks × 2 modes × 2 agents.
 
 ## Open items
-- **Anthropic credits:** buy them, then remove `continue-on-error` from `review.yml`.
+- **Anthropic credits:** bought 2026-12-11 (about $5). Remove `continue-on-error` from `review.yml` after one green review.
 - **Review agent R08:** fixed in PR #18 with a deterministic check (a route added without a change in `apps/taskapi/test`), so it no longer depends on the model.
 - **Video and presentation:** 2027-01-14 to 01-16. Keep the pending Meko memory unpromoted, so it can be promoted live in the video.
 - **Submission:** by 2027-01-16, then add the video and People's choice voting links to the dashboard.
@@ -47,6 +56,9 @@ Last updated: 2026-12-11 (PRs #18–#22). Next: real-repo check, Pi /todos #193 
 - npm 12 refuses git packages by default (EALLOWGIT), hence `--allow-git=all`. The flag goes away once the CLI is published to npm (William's decision).
 - Still open in #194: creating the datapack from the command. The REST endpoint is not documented in the repo, and each test creates a real datapack.
 - The package has zero dependencies and uses `node:test`. It does not show up in pnpm-lock, and `--frozen-lockfile` passes.
+
+## Memory timeline
+- `.github/workflows/memory-snapshot.yml` refreshes `apps/dashboard/src/memory.json` from both datapacks every 6 h and commits on change (which redeploys).
 
 ## Windows notes
 - The `pnpm`/`claude` `.cmd` shims break on non-ASCII paths. Run pnpm's JS entry (`node .../pnpm/bin/pnpm.cjs`) or `claude.exe` directly.

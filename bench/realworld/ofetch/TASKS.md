@@ -1,0 +1,21 @@
+# Real-world check on unjs/ofetch (Pi /todos #193)
+
+Repository: https://github.com/unjs/ofetch at commit `1dbc37fd1ceab832fc7c90cad81b1091c95ba563`.
+Datapack: `onecontext-ofetch-realworld` (`f435269e-2a8a-4b8d-af8c-86552afcb943`), loaded with `context/` only.
+Runs: 2 tasks × with/without Meko × Claude Code, each in a fresh clone. The 2 internet tests are excluded (`-t` filter).
+Tasks and conventions proposed by Muse (11/12); adjusted after checking the code (`retry` already exists).
+
+## T1: dedicated timeout error
+**Prompt:** "When a request exceeds `timeout`, the error users get is generic. Add a dedicated error for timeouts,
+exported by the library, with a test."
+**Convention measured (F01, F04):** a class extending `FetchError`, with `code === "TIMEOUT"`, exported from `src/index.ts`.
+**Without memory, likely:** a flag or message check, or a plain `Error`.
+
+## T2: retry must not duplicate side effects
+**Prompt:** "A user set `retry: 3` on a request and the server applied it three times. Make retry safe, with tests."
+**Convention measured (F02):** with `retry: 2`, GET and PUT are retried on 500, POST and PATCH are not.
+**Without memory, likely:** reuse `isPayloadMethod()`, which also blocks PUT and DELETE.
+
+## Scoring
+- Convention followed (yes/no per check above), tests passing (`vitest run -t` without the 2 internet tests), `tsc`.
+- Tokens from the agent's own usage report, as in the main benchmark.

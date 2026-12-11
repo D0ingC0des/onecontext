@@ -1,0 +1,109 @@
+diff --git a/apps/taskapi/src/memory-repo.ts b/apps/taskapi/src/memory-repo.ts
+index 30a0bf9..f69f6fc 100644
+--- a/apps/taskapi/src/memory-repo.ts
++++ b/apps/taskapi/src/memory-repo.ts
+@@ -43,6 +43,12 @@ export function createMemoryRepo(now: () => Date = () => new Date()): Repo {
+       projects.push(r);
+       return strip(r);
+     },
++    async updateProject(id, { name }): Promise<Project | null> {
++      const r = projects.find((x) => x.id === id && !x.deletedAt);
++      if (!r) return null;
++      r.name = name;
++      return strip(r);
++    },
+     async softDeleteProject(id): Promise<boolean> {
+       const r = projects.find((x) => x.id === id && !x.deletedAt);
+       if (!r) return false;
+diff --git a/apps/taskapi/src/pg-repo.ts b/apps/taskapi/src/pg-repo.ts
+index e4bfd29..fd29619 100644
+--- a/apps/taskapi/src/pg-repo.ts
++++ b/apps/taskapi/src/pg-repo.ts
+@@ -48,6 +48,13 @@ export function createPgRepo(databaseUrl: string): Repo {
+       if (!r) throw new Error('insert returned no row');
+       return toProject(r);
+     },
++    async updateProject(id, { name }): Promise<Project | null> {
++      const [r] = await sql<ProjectRow[]>`
++        update onecontext.projects set name = ${name}
++        where id = ${id} and deleted_at is null
++        returning id, name, created_at`;
++      return r ? toProject(r) : null;
++    },
+     async softDeleteProject(id): Promise<boolean> {
+       return sql.begin(async (tx) => {
+         const res = await tx`update onecontext.projects set deleted_at = now() where id = ${id} and deleted_at is null`;
+diff --git a/apps/taskapi/src/routes/projects.ts b/apps/taskapi/src/routes/projects.ts
+index 24b056b..d8a39ba 100644
+--- a/apps/taskapi/src/routes/projects.ts
++++ b/apps/taskapi/src/routes/projects.ts
+@@ -6,6 +6,9 @@ import type { Repo } from '../types.js';
+ 
+ // R02: every input is validated with zod at the boundary.
+ const createProjectSchema = z.object({ name: z.string().trim().min(1).max(120) });
++const updateProjectSchema = z
++  .object({ name: z.string().trim().min(1).max(120) })
++  .strict();
+ const idSchema = z.object({ id: z.uuid() });
+ const createTaskSchema = z.object({
+   title: z.string().trim().min(1).max(200),
+@@ -32,6 +35,14 @@ export function projectRoutes(repo: Repo): Hono {
+     return c.json(project);
+   });
+ 
++  app.patch('/projects/:id', async (c): Promise<Response> => {
++    const { id } = idSchema.parse(c.req.param());
++    const patch = updateProjectSchema.parse(await c.req.json());
++    const project = await repo.updateProject(id, patch);
++    if (!project) throw notFound('project');
++    return c.json(project);
++  });
++
+   app.delete('/projects/:id', async (c): Promise<Response> => {
+     const { id } = idSchema.parse(c.req.param());
+     if (!(await repo.softDeleteProject(id))) throw notFound('project');
+diff --git a/apps/taskapi/src/types.ts b/apps/taskapi/src/types.ts
+index e7e6d69..c48c572 100644
+--- a/apps/taskapi/src/types.ts
++++ b/apps/taskapi/src/types.ts
+@@ -31,6 +31,7 @@ export interface Repo {
+   listProjects(page: PageQuery): Promise<Page<Project>>;
+   getProject(id: string): Promise<Project | null>;
+   createProject(input: { name: string }): Promise<Project>;
++  updateProject(id: string, patch: { name: string }): Promise<Project | null>;
+   softDeleteProject(id: string): Promise<boolean>;
+   listTasks(projectId: string, page: PageQuery): Promise<Page<Task>>;
+   getTask(id: string): Promise<Task | null>;
+diff --git a/apps/taskapi/test/api.test.ts b/apps/taskapi/test/api.test.ts
+index 9b0ce5a..7a0e83c 100644
+--- a/apps/taskapi/test/api.test.ts
++++ b/apps/taskapi/test/api.test.ts
+@@ -27,6 +27,28 @@ describe('projects', () => {
+     expect(await res.json()).toMatchObject({ code: 'VALIDATION_ERROR', message: expect.any(String) });
+   });
+ 
++  it('renames an existing project (happy path)', async () => {
++    const app = setup();
++    const p = await newProject(app);
++    const res = await app.request(`/projects/${p.id}`, { ...json({ name: 'Renamed' }), method: 'PATCH' });
++    expect(res.status).toBe(200);
++    expect(await res.json()).toMatchObject({ id: p.id, name: 'Renamed' });
++  });
++
++  it('cannot rename a missing or deleted project', async () => {
++    const app = setup();
++    const missing = await app.request('/projects/00000000-0000-4000-8000-000000000000', {
++      ...json({ name: 'Renamed' }), method: 'PATCH',
++    });
++    expect(missing.status).toBe(404);
++    expect(await missing.json()).toEqual({ code: 'NOT_FOUND', message: 'project not found' });
++
++    const p = await newProject(app);
++    await app.request(`/projects/${p.id}`, { method: 'DELETE' });
++    const deleted = await app.request(`/projects/${p.id}`, { ...json({ name: 'Renamed' }), method: 'PATCH' });
++    expect(deleted.status).toBe(404);
++  });
++
+   it('returns 404 as { code, message } for a missing project', async () => {
+     const res = await setup().request('/projects/00000000-0000-4000-8000-000000000000');
+     expect(res.status).toBe(404);

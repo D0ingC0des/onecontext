@@ -15,5 +15,13 @@
     "rules": [
       "F05"
     ]
+  },
+  {
+    "id": "T3",
+    "title": "Boolean query values",
+    "spec": "Give first-class support to boolean values in the `query` option, with tests.",
+    "rules": [
+      "F06"
+    ]
   }
 ]

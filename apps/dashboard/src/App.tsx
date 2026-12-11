@@ -113,8 +113,8 @@ export function App({ initial }: { initial: Summary }): ReactElement {
           Your team's rules and decisions live in one <strong>Meko</strong> datapack that every coding agent and the PR reviewer read and write.
         </p>
         <div className="hero-stat" aria-label="Headline result">
-          <span className="hero-num">{h.tokenReductionPct === null ? '–' : `${Math.round(h.tokenReductionPct)}%`}</span>
-          <span>fewer tokens on the same task with Meko, with no rule violations and all tests passing.
+          <span className="hero-num">{h.tokenReductionPct === null ? '–' : `${Math.round(h.tokenReductionPct)}%`}<span className="hero-num-label">fewer tokens</span></span>
+          <span>on the same task with Meko, with no rule violations and all tests passing.
             <span className="muted"> {pilot ? 'Pilot' : 'Benchmark'}: {tasks.length} task{tasks.length === 1 ? '' : 's'}, {h.runs} run{h.runs === 1 ? '' : 's'}.</span>
           </span>
         </div>

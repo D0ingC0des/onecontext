@@ -76,7 +76,22 @@ export function plan({ cwd, datapackId, project, read = (p) => (existsSync(p) ? 
     steps.push({ path: join(cwd, 'context', 'STYLE_GUIDE.md'), action: 'create', content: STYLE_GUIDE });
     steps.push({ path: join(cwd, 'context', 'adr', 'ADR-001-template.md'), action: 'create', content: ADR_TEMPLATE });
   } else steps.push({ path: join(cwd, 'context'), action: 'skip', reason: 'context/STYLE_GUIDE.md already exists' });
+  steps.push(mcpJsonStep(join(cwd, '.mcp.json'), read(join(cwd, '.mcp.json'))));
   return { name, steps };
+}
+
+/** Claude Code reads a project .mcp.json; the key stays in the environment (${MEKO_API_KEY}), never in the file. */
+export const MEKO_SERVER = { type: 'http', url: 'https://mcp.mekodata.ai/mcp', headers: { Authorization: 'Bearer ${MEKO_API_KEY}' } };
+
+export function mcpJsonStep(path, current) {
+  if (current === null) return { path, action: 'create', content: `${JSON.stringify({ mcpServers: { meko: MEKO_SERVER } }, null, 2)}
+` };
+  let json;
+  try { json = JSON.parse(current); } catch { return { path, action: 'skip', reason: 'not valid JSON, add the meko server by hand' }; }
+  if (json?.mcpServers?.meko) return { path, action: 'skip', reason: 'already has a meko server' };
+  const next = { ...json, mcpServers: { ...(json.mcpServers ?? {}), meko: MEKO_SERVER } };
+  return { path, action: 'append', content: `${JSON.stringify(next, null, 2)}
+` };
 }
 
 export function apply(steps) {
@@ -91,8 +106,7 @@ export function nextSteps(datapackId) {
   return `Next steps:
   1. Write your standards in context/ (one rule per row in STYLE_GUIDE.md, one ADR per decision).
   2. Upload them:   MEKO_API_KEY=... MEKO_DATAPACK_ID=${datapackId} npx --allow-git=all github:D0ingC0des/onecontext upload
-  3. Connect each agent to Meko:
-     claude mcp add --transport http -s user meko https://mcp.mekodata.ai/mcp --header "Authorization: Bearer $MEKO_API_KEY"
-     codex mcp add meko --url https://mcp.mekodata.ai/mcp --bearer-token-env-var MEKO_API_KEY
-  4. Commit CLAUDE.md, AGENTS.md and context/.`;
+  3. Claude Code connects through .mcp.json (export MEKO_API_KEY first; approve the server once).
+     Codex: codex mcp add meko --url https://mcp.mekodata.ai/mcp --bearer-token-env-var MEKO_API_KEY
+  4. Commit CLAUDE.md, AGENTS.md, .mcp.json and context/ (no key is written to any of them).`;
 }

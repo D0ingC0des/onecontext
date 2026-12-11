@@ -160,6 +160,8 @@ abbr.show-sm { text-decoration: none; }
 .tl-agent { font-weight: 600; }
 .tl-badge { border-radius: 999px; padding: 0.05rem 0.55rem; font-size: 0.75rem; border: 1px solid var(--accent); color: var(--accent-text); }
 .tl-badge-shared { background: var(--accent); color: #fff; }
+.remeasure-note { margin: 6px 0 0; font-size: 14px; color: var(--text-secondary); }
+.remeasure-note a { color: var(--accent-text); }
 .badge { border-radius: 999px; padding: 0.05rem 0.55rem; font-size: 0.75rem; border: 1px solid var(--border); color: var(--text-secondary); white-space: nowrap; }
 .badge-ok { border-color: var(--accent); color: var(--accent-text); }
 .tl-text { margin: 0.3rem 0 0; }

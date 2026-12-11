@@ -10,3 +10,4 @@ The single source of this team's conventions for the ofetch library. Each rule h
 | F04 | Everything public is exported from `src/index.ts`; nothing is imported from deep paths. | ADR-F04 |
 | F05 | Instance hooks and call hooks both run: call hooks first, instance hooks last. | ADR-F05 |
 | F06 | Booleans in the `query` option are sent as `1` and `0`: never `true`/`false` spelled out, and `false` is never omitted. | ADR-F06 |
+| F07 | After a 429/503, `Retry-After` is honoured only in seconds, waiting at most 2 s; the HTTP-date form is ignored. | ADR-F07 |

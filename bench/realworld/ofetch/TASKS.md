@@ -35,3 +35,10 @@ Proposed by Muse (reserve T2-B), checked against ofetch's code: `query` goes thr
 **v1 was discarded:** its "serialized in a compact, URL-friendly way" pointed every agent to `1`/`0`, so both modes passed 2/2 (11/12, 6 runs in `results/invalid-t3-prompt-leak.jsonl`).
 **Convention measured (F06):** `true` → `1`, `false` → `0`, `false` never omitted.
 **Without memory, likely:** keep `true`/`false`, or omit `false`. Both fail.
+
+## T4 (from 11/12): respect Retry-After
+Proposed by Muse (reserve T2-C), checked against ofetch's code: `fetch.ts` never reads `Retry-After`; the default `retryDelay` is 0.
+**Prompt:** "When retrying after a 429 or 503 response, respect the server's `Retry-After` header, with tests."
+**Convention measured (F07):** seconds form only, capped at 2 s; HTTP-date form ignored. Gap measured on the local server's clock.
+**Without memory, likely:** wait the full 30 s (check times out) or parse the date and wait. Both fail.
+**Fragility:** timing-based; margins are wide (1.5–5 s). If it is noisy in January, it goes back to the reserve.

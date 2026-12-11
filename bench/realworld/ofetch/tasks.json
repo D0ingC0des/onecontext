@@ -23,5 +23,13 @@
     "rules": [
       "F06"
     ]
+  },
+  {
+    "id": "T4",
+    "title": "Respect Retry-After",
+    "spec": "When retrying after a 429 or 503 response, respect the server's `Retry-After` header, with tests.",
+    "rules": [
+      "F07"
+    ]
   }
 ]

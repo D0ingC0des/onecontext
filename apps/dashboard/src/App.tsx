@@ -118,6 +118,9 @@ export function App({ initial }: { initial: Summary }): ReactElement {
             <span className="muted"> {pilot ? 'Pilot' : 'Benchmark'}: {tasks.length} task{tasks.length === 1 ? '' : 's'}, {h.runs} run{h.runs === 1 ? '' : 's'}.</span>
           </span>
         </div>
+        {!data.runs.some((r) => r.isolated) && (
+          <p className="remeasure-note">First measurement, being re-run in an isolated environment. <a href={`${REPO}/blob/main/bench/realworld/ofetch/RESULTS.md`}>Why</a></p>
+        )}
         <div className="ctas">
           <a className="btn btn-primary" href={REPO}>View the code on GitHub</a>
           <a className="btn" href="#how-it-works">How it works</a>

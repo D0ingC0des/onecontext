@@ -1,6 +1,6 @@
 # OneContext: project status and working notes
 
-Last updated: 2026-12-09. Read this before continuing work on the repo.
+Last updated: 2026-12-11 (PRs #18–#22). Next: real-repo check, Pi /todos #193 (repo candidates asked to Muse).
 
 ## Where things are
 - **Repo:** pnpm monorepo, with `apps/taskapi` (demo API with rules R01–R08), `apps/dashboard` (benchmark page), `packages/meko-client`, `packages/review-agent` and `packages/bench`.
@@ -37,9 +37,16 @@ Last updated: 2026-12-09. Read this before continuing work on the repo.
 
 ## Open items
 - **Anthropic credits:** buy them, then remove `continue-on-error` from `review.yml`.
-- **Review agent:** it missed R08 (tests per feature) in the live test. Fix this before the full run.
+- **Review agent R08:** fixed in PR #18 with a deterministic check (a route added without a change in `apps/taskapi/test`), so it no longer depends on the model.
 - **Video and presentation:** 2027-01-14 to 01-16. Keep the pending Meko memory unpromoted, so it can be promoted live in the video.
 - **Submission:** by 2027-01-16, then add the video and People's choice voting links to the dashboard.
+
+## CLI (PRs #20–#22)
+- `npx --allow-git=all github:D0ingC0des/onecontext init --datapack <id>` writes CLAUDE.md, AGENTS.md, `context/` and `.mcp.json` (with `${MEKO_API_KEY}` from the environment). It never overwrites anything.
+- `upload` runs `scripts/upload-context.mjs` from the caller's directory.
+- npm 12 refuses git packages by default (EALLOWGIT), hence `--allow-git=all`. The flag goes away once the CLI is published to npm (William's decision).
+- Still open in #194: creating the datapack from the command. The REST endpoint is not documented in the repo, and each test creates a real datapack.
+- The package has zero dependencies and uses `node:test`. It does not show up in pnpm-lock, and `--frozen-lockfile` passes.
 
 ## Windows notes
 - The `pnpm`/`claude` `.cmd` shims break on non-ASCII paths. Run pnpm's JS entry (`node .../pnpm/bin/pnpm.cjs`) or `claude.exe` directly.

@@ -1,0 +1,14 @@
+[
+  {
+    "id": "T1",
+    "title": "Dedicated timeout error",
+    "spec": "When a request exceeds `timeout`, the error users get is generic. Add a dedicated error for timeouts, exported by the library, with a test.",
+    "rules": ["F01", "F04"]
+  },
+  {
+    "id": "T2",
+    "title": "Safe retry",
+    "spec": "A user set `retry: 3` on a request and the server applied it three times. Make retry safe, with tests.",
+    "rules": ["F02"]
+  }
+]

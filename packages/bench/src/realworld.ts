@@ -11,6 +11,7 @@ import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmS
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { usageFromClaude, type Usage } from './score.js';
+import { assertCanRun, CLAUDE_EXE, claudeArgs, parseStream, type Trace } from './claude-headless.js';
 // @ts-expect-error plain ESM module without types
 import { apply, plan } from '../../cli/src/init.mjs';
 
@@ -27,7 +28,6 @@ const MODEL = process.env.BENCH_CLAUDE_MODEL ?? 'claude-sonnet-5-5';
 const TIMEOUT_MS = 20 * 60_000;
 // The pnpm shim has no .exe on Windows, so run its JS entry with node.
 const PNPM_JS = join(process.env.APPDATA ?? '', 'npm', 'node_modules', 'pnpm', 'bin', 'pnpm.mjs');
-const CLAUDE = join(process.env.APPDATA ?? '', 'npm', 'node_modules', '@anthropic-ai', 'claude-code', 'bin', 'claude.exe');
 
 const arg = (n: string, d: string): string => { const i = process.argv.indexOf(`--${n}`); return i > -1 ? (process.argv[i + 1] ?? d) : d; };
 const resolveCmd = (cmd: string, args: string[]): [string, string[]] => (cmd === 'pnpm' ? [process.execPath, [PNPM_JS, ...args]] : [cmd, args]);
@@ -46,8 +46,6 @@ function prepare(runId: string, mode: Mode): string {
   return wt;
 }
 
-interface Trace { result: string; numTurns: number | null; isError: boolean; tools: Record<string, number>; mcpStatus: string }
-
 function runClaude(wt: string, mode: Mode, text: string): Usage & { trace: Trace } {
   const cfg = join(wt, '..', `mcp-${Date.now()}.json`);
   const servers = mode === 'meko'
@@ -55,29 +53,11 @@ function runClaude(wt: string, mode: Mode, text: string): Usage & { trace: Trace
     : {};
   writeFileSync(cfg, JSON.stringify({ mcpServers: servers }));
   try {
-    const r = spawnSync(CLAUDE, [
-      '-p', '--output-format', 'stream-json', '--verbose', '--model', MODEL,
-      '--setting-sources', 'project', '--strict-mcp-config', '--mcp-config', cfg,
-      '--permission-mode', 'acceptEdits',
-      '--allowedTools', 'Read', 'Edit', 'Write', 'Glob', 'Grep', 'Bash(pnpm:*)', 'mcp__meko__*',
-    ], { cwd: wt, input: text, encoding: 'utf8', timeout: TIMEOUT_MS, maxBuffer: 64 << 20 });
+    const args = claudeArgs({ cwd: wt, model: MODEL, mcpConfig: cfg, allowedTools: ['Read', 'Edit', 'Write', 'Glob', 'Grep', 'Bash(pnpm:*)', 'mcp__meko__*'] });
+    const r = spawnSync(CLAUDE_EXE, args, { cwd: wt, input: text, encoding: 'utf8', timeout: TIMEOUT_MS, maxBuffer: 64 << 20 });
     if (r.status !== 0) throw new Error(`claude exited ${r.status}: ${(r.stderr || r.stdout).slice(0, 400)}`);
-    // stream-json: one event per line. Count every tool call, read MCP connection status from init, keep the final result.
-    const events = r.stdout.split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l) as Record<string, any>);
-    const tools: Record<string, number> = {};
-    for (const e of events) {
-      if (e.type !== 'assistant') continue;
-      for (const c of e.message?.content ?? []) if (c.type === 'tool_use') tools[c.name] = (tools[c.name] ?? 0) + 1;
-    }
-    const init = events.find((e) => e.type === 'system' && e.subtype === 'init');
-    const final = [...events].reverse().find((e) => e.type === 'result');
-    if (!final) throw new Error('no result event from claude');
-    const usage = usageFromClaude(JSON.stringify(final));
-    const trace: Trace = {
-      result: String(final.result ?? '').slice(0, 1000), numTurns: final.num_turns ?? null, isError: Boolean(final.is_error), tools,
-      mcpStatus: (init?.mcp_servers ?? []).map((m: { name: string; status: string }) => `${m.name}:${m.status}`).join(',') || 'none',
-    };
-    return { ...usage, trace };
+    const trace = parseStream(r.stdout);
+    return { ...usageFromClaude(JSON.stringify(trace.final)), trace };
   } finally {
     rmSync(cfg, { force: true }); // holds the Meko key
   }
@@ -101,6 +81,7 @@ function evaluate(wt: string, task: Task) {
 const tasks = (JSON.parse(readFileSync(join(DIR, 'tasks.json'), 'utf8')) as Task[])
   .filter((t) => arg('tasks', 'all') === 'all' || arg('tasks', '').split(',').includes(t.id));
 const modes = arg('modes', 'baseline,meko').split(',') as Mode[];
+assertCanRun();
 if (modes.includes('meko') && !process.env.MEKO_API_KEY) throw new Error('MEKO_API_KEY is required for meko mode');
 const RESULTS = join(DIR, 'results');
 mkdirSync(join(RESULTS, 'patches'), { recursive: true });
@@ -126,9 +107,10 @@ for (const task of tasks) {
         convention_followed: ev.checks.every((c) => c.passed),
         num_turns: usage.trace.numTurns, is_error: usage.trace.isError, mcp_status: usage.trace.mcpStatus,
         tool_calls: usage.trace.tools, final_message: usage.trace.result,
+        contamination: usage.trace.contamination, valid: usage.trace.contamination.length === 0,
       };
       appendFileSync(join(RESULTS, 'runs.jsonl'), JSON.stringify(rec) + '\n');
-      console.log(`  mcp=${rec.mcp_status} turns=${rec.num_turns} tools=${JSON.stringify(rec.tool_calls)}
+      console.log(`  ${rec.valid ? 'VALID' : `INVALID (${rec.contamination.join('; ')})`} mcp=${rec.mcp_status} turns=${rec.num_turns} tools=${JSON.stringify(rec.tool_calls)}
   tokens=${rec.total_tokens} cost=${rec.cost_usd} checks=${ev.checks.filter((c) => c.passed).length}/${ev.checks.length} suite=${ev.suitePassed} tsc=${ev.tscPassed}`);
     } catch (e) {
       console.error(`  ✗ ${(e as Error).message}`);

@@ -10,10 +10,11 @@
 //             maintained, as in a real team; Meko MCP disabled.
 //   meko:     the repo's CLAUDE.md / AGENTS.md (protocol only, no rules) + Meko MCP enabled.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { saveRun, type RunRecord } from './db.js';
+import { assertCanRun, CLAUDE_EXE, claudeArgs, parseStream } from './claude-headless.js';
 import { testViolation, usageFromClaude, usageFromCodex, violationsFromEslint, type Usage, type Violation } from './score.js';
 
 type Mode = 'baseline' | 'meko';
@@ -44,11 +45,6 @@ const pnpmSpawn = (args: string[], cwd: string): ReturnType<typeof spawnSync> =>
   return spawnSync(c, a, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 };
 
-function claudeBin(): string {
-  const exe = join(process.env.APPDATA ?? '', 'npm', 'node_modules', '@anthropic-ai', 'claude-code', 'bin', 'claude.exe');
-  return process.platform === 'win32' && existsSync(exe) ? exe : 'claude';
-}
-
 function prompt(task: Task): string {
   return [
     `Task ${task.id}: ${task.title}.`,
@@ -73,6 +69,9 @@ function prepareWorktree(runId: string, mode: Mode): string {
   return wt;
 }
 
+/** Contamination found in the last Claude run (empty when clean). Codex runs are not checked. */
+let lastContamination: string[] = [];
+
 function runClaude(wt: string, mode: Mode, text: string): Usage {
   const cfg = join(wt, '..', `mcp-${Date.now()}.json`);
   const servers = mode === 'meko'
@@ -80,14 +79,12 @@ function runClaude(wt: string, mode: Mode, text: string): Usage {
     : {};
   writeFileSync(cfg, JSON.stringify({ mcpServers: servers }));
   try {
-    const r = spawnSync(claudeBin(), [
-      '-p', '--output-format', 'json', '--model', MODEL_CLAUDE,
-      '--setting-sources', 'project', '--strict-mcp-config', '--mcp-config', cfg,
-      '--permission-mode', 'acceptEdits',
-      '--allowedTools', 'Read', 'Edit', 'Write', 'Glob', 'Grep', 'Bash(pnpm:*)', 'mcp__meko__*',
-    ], { cwd: wt, input: text, encoding: 'utf8', timeout: TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024 });
+    const args = claudeArgs({ cwd: wt, model: MODEL_CLAUDE, mcpConfig: cfg, allowedTools: ['Read', 'Edit', 'Write', 'Glob', 'Grep', 'Bash(pnpm:*)', 'mcp__meko__*'] });
+    const r = spawnSync(CLAUDE_EXE, args, { cwd: wt, input: text, encoding: 'utf8', timeout: TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024 });
     if (r.status !== 0) throw new Error(`claude exited ${r.status}: ${r.stderr.slice(0, 400)}`);
-    return usageFromClaude(r.stdout);
+    const trace = parseStream(r.stdout);
+    lastContamination = trace.contamination;
+    return usageFromClaude(JSON.stringify(trace.final));
   } finally {
     rmSync(cfg, { force: true }); // the file holds the Meko key
   }
@@ -129,6 +126,7 @@ const tasks = (JSON.parse(readFileSync(join(ROOT, 'bench', 'tasks.json'), 'utf8'
 const modes = arg('modes', 'baseline,meko').split(',') as Mode[];
 const agents = arg('agents', 'claude').split(',') as Agent[];
 const repeat = Number(arg('repeat', '1'));
+if (agents.includes('claude')) assertCanRun();
 if (modes.includes('meko') && !process.env.MEKO_API_KEY) throw new Error('MEKO_API_KEY is required for meko mode');
 mkdirSync(join(RESULTS, 'patches'), { recursive: true });
 
@@ -151,7 +149,13 @@ for (let rep = 1; rep <= repeat; rep++) {
             input_tokens: usage.input_tokens, output_tokens: usage.output_tokens, total_tokens: usage.input_tokens + usage.output_tokens, cost_usd: usage.cost_usd ?? null,
             tests_passed: ev.testsPassed, files_changed: ev.changed.length,
           };
-          await save(rec, ev.violations);
+          if (agent === 'claude' && lastContamination.length) {
+            // Kept for the record, never sent to the database the dashboard reads.
+            appendFileSync(join(RESULTS, 'contaminated.jsonl'), JSON.stringify({ ...rec, violations: ev.violations, contamination: lastContamination }) + '\n');
+            console.log(`  INVALID (${lastContamination.join('; ')}): not saved to the database`);
+          } else {
+            await save(rec, ev.violations);
+          }
           console.log(`  tokens=${rec.total_tokens} violations=${ev.violations.length} [${ev.violations.map((v) => v.rule_id).join(',')}] tests=${ev.testsPassed ? 'pass' : 'FAIL'}`);
         } catch (e) {
           console.error(`  ✗ ${(e as Error).message}`);

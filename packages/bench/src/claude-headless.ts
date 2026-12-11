@@ -39,6 +39,9 @@ export interface Trace {
   isError: boolean;
   tools: Record<string, number>;
   mcpStatus: string;
+  /** What the session had available at start (from the init event): instruction sources the agent could draw on without calling a tool. */
+  skillsAvailable: number;
+  slashCommandsAvailable: number;
   /** Empty when clean. Any entry means the run saw something that is not the repository's. */
   contamination: string[];
 }
@@ -64,10 +67,13 @@ export function parseStream(stdout: string): Trace {
   const contamination: string[] = [];
   if (!ISOLATED) contamination.push('run without --bare');
   if (tools.Skill) contamination.push(`Skill called ${tools.Skill}x`);
+  if (ISOLATED && (init?.skills ?? []).length) contamination.push(`${(init?.skills ?? []).length} skills available despite isolation`);
   if (OPERATOR_MARKERS.test([...texts, result].join('\n'))) contamination.push('agent mentioned the operator memory');
   return {
     final, result: result.slice(0, 1000), numTurns: final.num_turns ?? null, isError: Boolean(final.is_error), tools,
     mcpStatus: (init?.mcp_servers ?? []).map((m: { name: string; status: string }) => `${m.name}:${m.status}`).join(',') || 'none',
     contamination,
+    skillsAvailable: (init?.skills ?? []).length,
+    slashCommandsAvailable: (init?.slash_commands ?? []).length,
   };
 }

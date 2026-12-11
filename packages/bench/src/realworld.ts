@@ -8,10 +8,11 @@
 // plus the repo's own suite and tsc. Tokens from the agent's own usage report.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { usageFromClaude, type Usage } from './score.js';
-import { assertCanRun, CLAUDE_EXE, claudeArgs, parseStream, type Trace } from './claude-headless.js';
+import { assertCanRun, CLAUDE_EXE, claudeArgs, ISOLATED, parseStream, type Trace } from './claude-headless.js';
 // @ts-expect-error plain ESM module without types
 import { apply, plan } from '../../cli/src/init.mjs';
 
@@ -43,6 +44,10 @@ function prepare(runId: string, mode: Mode): string {
   sh('git', ['add', '-A'], wt);
   sh('git', ['-c', 'user.name=bench', '-c', 'user.email=bench@local', 'commit', '-qm', 'bench setup', '--allow-empty'], wt);
   sh('pnpm', ['install', '--prefer-offline', '--frozen-lockfile', '--ignore-scripts'], wt);
+  // Starting point must be clean: any pending change here would be counted as the agent's.
+  const pending = sh('git', ['status', '--porcelain'], wt).trim();
+  if (pending) throw new Error(`clone not clean before the run:
+${pending}`);
   return wt;
 }
 
@@ -81,13 +86,17 @@ function evaluate(wt: string, task: Task) {
 const tasks = (JSON.parse(readFileSync(join(DIR, 'tasks.json'), 'utf8')) as Task[])
   .filter((t) => arg('tasks', 'all') === 'all' || arg('tasks', '').split(',').includes(t.id));
 const modes = arg('modes', 'baseline,meko').split(',') as Mode[];
+/** sha256 of the hidden check, so the criterion cannot change between modes without a trace. */
+const checkHash = (taskId: string): string => createHash('sha256').update(readFileSync(join(DIR, 'checks', `${taskId}.check.test.ts`))).digest('hex').slice(0, 12);
 assertCanRun();
 if (modes.includes('meko') && !process.env.MEKO_API_KEY) throw new Error('MEKO_API_KEY is required for meko mode');
 const RESULTS = join(DIR, 'results');
 mkdirSync(join(RESULTS, 'patches'), { recursive: true });
 
-for (const task of tasks) {
-  for (const mode of modes) {
+for (const [ti, task] of tasks.entries()) {
+  // Alternate which mode goes first, so drift in time or machine load does not favour one side.
+  const ordered = ti % 2 === 0 ? modes : [...modes].reverse();
+  for (const mode of ordered) {
     const runId = `${task.id}-claude-${mode}-${Date.now().toString(36)}`;
     console.log(`▶ ${runId}`);
     const started = new Date().toISOString();
@@ -95,6 +104,7 @@ for (const task of tasks) {
     try {
       wt = prepare(runId, mode);
       const text = `${task.spec}\n\nWork in this repository. Do not commit. When done, reply with one sentence.`;
+      const startedOrder = ordered.indexOf(mode) + 1;
       const usage = runClaude(wt, mode, text);
       const ev = evaluate(wt, task);
       writeFileSync(join(RESULTS, 'patches', `${runId}.patch`), ev.patch);
@@ -108,6 +118,9 @@ for (const task of tasks) {
         num_turns: usage.trace.numTurns, is_error: usage.trace.isError, mcp_status: usage.trace.mcpStatus,
         tool_calls: usage.trace.tools, final_message: usage.trace.result,
         contamination: usage.trace.contamination, valid: usage.trace.contamination.length === 0,
+        isolated: ISOLATED, prompt: text, check_sha256: checkHash(task.id), order_in_task: startedOrder,
+        skills_available: usage.trace.skillsAvailable, slash_commands_available: usage.trace.slashCommandsAvailable,
+        token_source: 'Claude Code result event (usage + total_cost_usd)',
       };
       appendFileSync(join(RESULTS, 'runs.jsonl'), JSON.stringify(rec) + '\n');
       console.log(`  ${rec.valid ? 'VALID' : `INVALID (${rec.contamination.join('; ')})`} mcp=${rec.mcp_status} turns=${rec.num_turns} tools=${JSON.stringify(rec.tool_calls)}

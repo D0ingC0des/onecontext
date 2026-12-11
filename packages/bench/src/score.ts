@@ -39,13 +39,18 @@ export function testViolation(changedFiles: string[]): Violation[] {
   return src && !tests ? [{ rule_id: 'R08', source: 'eslint', file: null, line: null, detail: 'feature changed src without adding or changing tests' }] : [];
 }
 
-export interface Usage { input_tokens: number; output_tokens: number; cost_usd?: number }
+/** input_tokens = fresh + cache-written input; cache reads (billed at ~10%) are kept apart in cache_read_tokens. */
+export interface Usage { input_tokens: number; output_tokens: number; cache_read_tokens?: number; cost_usd?: number }
 
-/** Claude Code `--output-format json` result. Input counts fresh + cache-created + cache-read tokens; cost is Claude Code's own total_cost_usd. */
+/**
+ * Claude Code `--output-format json` result. Input counts fresh + cache-created tokens; cache reads go apart, because every
+ * tool result is re-read from the prompt cache on each later turn and would otherwise dominate the count while costing ~10%.
+ * Cost is Claude Code's own total_cost_usd.
+ */
 export function usageFromClaude(json: string): Usage & { result: string } {
   const d = JSON.parse(json) as { result?: string; total_cost_usd?: number; usage: { input_tokens: number; output_tokens: number; cache_creation_input_tokens?: number; cache_read_input_tokens?: number } };
   const u = d.usage;
-  return { input_tokens: u.input_tokens + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0), output_tokens: u.output_tokens, cost_usd: d.total_cost_usd, result: d.result ?? '' };
+  return { input_tokens: u.input_tokens + (u.cache_creation_input_tokens ?? 0), cache_read_tokens: u.cache_read_input_tokens ?? 0, output_tokens: u.output_tokens, cost_usd: d.total_cost_usd, result: d.result ?? '' };
 }
 
 /** Codex `exec --json` event stream: sum every turn.completed usage (input already includes cached input). */

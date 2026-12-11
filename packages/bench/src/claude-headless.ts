@@ -6,7 +6,7 @@
 // The repository's own CLAUDE.md, if any, is passed explicitly, since auto-discovery is off.
 //
 // Every run is also checked after the fact: a Skill call or a mention of the operator's memory marks it contaminated.
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const CLAUDE_EXE = join(process.env.APPDATA ?? '', 'npm', 'node_modules', '@anthropic-ai', 'claude-code', 'bin', 'claude.exe');
@@ -60,12 +60,25 @@ export function parseStream(stdout: string): Trace {
       if (c.type === 'text') texts.push(String(c.text));
     }
   }
+  // A Meko call that errored means the run did not test "with Meko" (seen 2026-12-11: HTTP 500 on conversation_create).
+  const mekoIds = new Set<string>();
+  let mekoErrors = 0;
+  for (const e of events) {
+    for (const c of e.message?.content ?? []) {
+      if (c.type === 'tool_use' && String(c.name).startsWith('mcp__meko__')) mekoIds.add(c.id);
+      if (c.type === 'tool_result' && c.is_error && mekoIds.has(c.tool_use_id)) mekoErrors++;
+    }
+  }
   const init = events.find((e) => e.type === 'system' && e.subtype === 'init');
   const final = [...events].reverse().find((e) => e.type === 'result');
   if (!final) throw new Error('no result event from claude');
   const result = String(final.result ?? '');
   const contamination: string[] = [];
   if (!ISOLATED) contamination.push('run without --bare');
+  // A denied file write means the agent's change never landed (Bash outside the allowlist is denied on purpose, in both modes).
+  const denials = (final.permission_denials ?? []).filter((d: { tool_name?: string }) => /^(Edit|Write|MultiEdit|NotebookEdit)$/.test(d.tool_name ?? '')).length;
+  if (denials) contamination.push(`${denials} file writes denied (the agent's change did not land)`);
+  if (mekoErrors) contamination.push(`${mekoErrors} Meko calls failed (Meko was unavailable to the agent)`);
   if (tools.Skill) contamination.push(`Skill called ${tools.Skill}x`);
   if (ISOLATED && (init?.skills ?? []).length) contamination.push(`${(init?.skills ?? []).length} skills available despite isolation`);
   if (OPERATOR_MARKERS.test([...texts, result].join('\n'))) contamination.push('agent mentioned the operator memory');
@@ -76,4 +89,16 @@ export function parseStream(stdout: string): Trace {
     skillsAvailable: (init?.skills ?? []).length,
     slashCommandsAvailable: (init?.slash_commands ?? []).length,
   };
+}
+
+/**
+ * Where run clones live. Not os.tmpdir(): on Windows it returns an 8.3 short path (C:\Users\USURIO~2\...) whenever the
+ * profile name has non-ASCII characters, and Claude Code refuses writes to paths with that pattern without a manual
+ * approval, which headless runs cannot give. Every Edit by absolute path was silently rejected (found 2026-12-11).
+ */
+export const BENCH_TMP = process.env.BENCH_TMP ?? (process.platform === 'win32' ? 'E:\\tmp\\oc-bench' : '/tmp/oc-bench');
+
+export function benchTmp(): string {
+  mkdirSync(BENCH_TMP, { recursive: true });
+  return BENCH_TMP;
 }

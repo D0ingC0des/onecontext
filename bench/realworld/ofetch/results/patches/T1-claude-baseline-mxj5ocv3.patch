@@ -1,0 +1,122 @@
+diff --git a/README.md b/README.md
+index bf99be5..a9f2f04 100644
+--- a/README.md
++++ b/README.md
+@@ -79,6 +79,18 @@ const { users } = await ofetch("/api/users", {
+ 
+ A parsed error body is available with `error.data`. You may also use `FetchError` type.
+ 
++When a request is aborted because it exceeded the `timeout` option, `ofetch` throws a `FetchTimeoutError` (a subclass of `FetchError`), which is also exported by the library:
++
++```ts
++import { $fetch, FetchTimeoutError } from "ofetch";
++
++await $fetch("/api/slow", { timeout: 1000 }).catch((error) => {
++  if (error instanceof FetchTimeoutError) {
++    // Request exceeded the timeout
++  }
++});
++```
++
+ ```ts
+ await ofetch("https://google.com/404");
+ // FetchError: [GET] "https://google/404": 404 Not Found
+diff --git a/src/error.ts b/src/error.ts
+index f1625f6..d90bc52 100644
+--- a/src/error.ts
++++ b/src/error.ts
+@@ -18,6 +18,29 @@ export class FetchError<T = any> extends Error implements IFetchError<T> {
+ // Augment `FetchError` type to include `IFetchError` properties
+ export interface FetchError<T = any> extends IFetchError<T> {}
+ 
++/**
++ * Thrown when a request is aborted because it exceeded the `timeout` option.
++ */
++// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
++export class FetchTimeoutError<T = any> extends FetchError<T> {
++  constructor(message: string, opts?: { cause: unknown }) {
++    super(message, opts);
++
++    this.name = "FetchTimeoutError";
++  }
++}
++
++// Augment `FetchTimeoutError` type to include `IFetchError` properties
++export interface FetchTimeoutError<T = any> extends IFetchError<T> {}
++
++function isTimeoutError(ctx: FetchContext<any>): boolean {
++  return (
++    !!ctx.options?.timeout &&
++    ctx.error?.name === "TimeoutError" &&
++    ctx.response === undefined
++  );
++}
++
+ export function createFetchError<T = any>(
+   ctx: FetchContext<T>
+ ): IFetchError<T> {
+@@ -28,15 +51,18 @@ export function createFetchError<T = any>(
+   const url = (ctx.request as Request)?.url || String(ctx.request) || "/";
+   const requestStr = `[${method}] ${JSON.stringify(url)}`;
+ 
++  const isTimeout = isTimeoutError(ctx);
++
+   const statusStr = ctx.response
+     ? `${ctx.response.status} ${ctx.response.statusText}`
+     : "<no response>";
+ 
+-  const message = `${requestStr}: ${statusStr}${
+-    errorMessage ? ` ${errorMessage}` : ""
+-  }`;
++  const message = isTimeout
++    ? `${requestStr}: ${statusStr} Request timed out after ${ctx.options.timeout}ms`
++    : `${requestStr}: ${statusStr}${errorMessage ? ` ${errorMessage}` : ""}`;
+ 
+-  const fetchError: FetchError<T> = new FetchError(
++  const ErrorClass = isTimeout ? FetchTimeoutError : FetchError;
++  const fetchError: FetchError<T> = new ErrorClass(
+     message,
+     ctx.error ? { cause: ctx.error } : undefined
+   );
+diff --git a/test/index.test.ts b/test/index.test.ts
+index 5ac20b0..1504323 100644
+--- a/test/index.test.ts
++++ b/test/index.test.ts
+@@ -9,7 +9,11 @@ import {
+ } from "vitest";
+ import { Readable } from "node:stream";
+ import { H3, HTTPError, readBody, serve } from "h3";
+-import { $fetch } from "../src/index.ts";
++import {
++  $fetch,
++  FetchError,
++  FetchTimeoutError,
++} from "../src/index.ts";
+ 
+ describe("ofetch", () => {
+   let listener: ReturnType<typeof serve>;
+@@ -344,6 +348,24 @@ describe("ofetch", () => {
+     });
+   });
+ 
++  it("throws FetchTimeoutError on timeout", async () => {
++    const error = await $fetch(getURL("timeout"), {
++      timeout: 100,
++      retry: 0,
++    }).then(
++      () => {
++        throw new Error("expected request to time out");
++      },
++      (error: any) => error
++    );
++    expect(error).toBeInstanceOf(FetchTimeoutError);
++    expect(error).toBeInstanceOf(FetchError);
++    expect(error.name).to.equal("FetchTimeoutError");
++    expect(error.message).to.include("Request timed out after 100ms");
++    expect(error.cause.name).to.equal("TimeoutError");
++    expect(error.options.timeout).to.equal(100);
++  });
++
+   it("deep merges defaultOptions", async () => {
+     const _customFetch = $fetch.create({
+       query: {

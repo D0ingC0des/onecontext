@@ -4,3 +4,4 @@ dist/
 .env.local
 .meko-usage.json
 coverage/
+bench/realworld/ofetch/results/traces/

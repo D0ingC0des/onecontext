@@ -1,0 +1,180 @@
+diff --git a/context/adr/ADR-F01-error-codes.md b/context/adr/ADR-F01-error-codes.md
+new file mode 100644
+index 0000000..cb80b5e
+--- /dev/null
++++ b/context/adr/ADR-F01-error-codes.md
+@@ -0,0 +1,9 @@
++# ADR-F01: new error kinds subclass FetchError with a stable code
++
++## Decision
++
++Every new error kind is a subclass of `FetchError` with a stable string `code`. Callers branch on `code`, never on the message.
++
++## Applied to timeouts
++
++`FetchTimeoutError` (`code: "TIMEOUT"`) is thrown when a request exceeds the `timeout` option, either before the response arrives or while its body is being read (except `responseType: "stream"`, where the caller reads the body). The original `TimeoutError` stays in `cause`. Retry behavior is unchanged.
+diff --git a/src/error.ts b/src/error.ts
+index f1625f6..efbaa65 100644
+--- a/src/error.ts
++++ b/src/error.ts
+@@ -15,6 +15,18 @@ export class FetchError<T = any> extends Error implements IFetchError<T> {
+   }
+ }
+ 
++/**
++ * Thrown when a request exceeds the `timeout` option.
++ */
++export class FetchTimeoutError<T = any> extends FetchError<T> {
++  readonly code = "TIMEOUT";
++
++  constructor(message: string, opts?: { cause: unknown }) {
++    super(message, opts);
++    this.name = "FetchTimeoutError";
++  }
++}
++
+ // Augment `FetchError` type to include `IFetchError` properties
+ export interface FetchError<T = any> extends IFetchError<T> {}
+ 
+@@ -36,7 +48,14 @@ export function createFetchError<T = any>(
+     errorMessage ? ` ${errorMessage}` : ""
+   }`;
+ 
+-  const fetchError: FetchError<T> = new FetchError(
++  // A retried request still carries the first attempt's signal, so check the
++  // error name instead of comparing against the current attempt's signal.
++  const ErrorClass =
++    ctx.options?.timeout && ctx.error?.name === "TimeoutError"
++      ? FetchTimeoutError
++      : FetchError;
++
++  const fetchError: FetchError<T> = new ErrorClass(
+     message,
+     ctx.error ? { cause: ctx.error } : undefined
+   );
+diff --git a/src/fetch.ts b/src/fetch.ts
+index 10c9158..1fba71f 100644
+--- a/src/fetch.ts
++++ b/src/fetch.ts
+@@ -212,23 +212,35 @@ export function createFetch(globalOptions: CreateFetchOptions = {}): $Fetch {
+           : context.options.responseType) ||
+         detectResponseType(context.response.headers.get("content-type") || "");
+ 
+-      switch (responseType) {
+-        case "json": {
+-          const data = await context.response.text();
+-          if (data) {
+-            const parseFunction = context.options.parseResponse || JSON.parse;
+-            context.response._data = parseFunction(data);
++      try {
++        switch (responseType) {
++          case "json": {
++            const data = await context.response.text();
++            if (data) {
++              const parseFunction = context.options.parseResponse || JSON.parse;
++              context.response._data = parseFunction(data);
++            }
++            break;
++          }
++          case "stream": {
++            context.response._data =
++              context.response.body || (context.response as any)._bodyInit; // (see refs above)
++            break;
++          }
++          default: {
++            context.response._data = await context.response[responseType]();
+           }
+-          break;
+-        }
+-        case "stream": {
+-          context.response._data =
+-            context.response.body || (context.response as any)._bodyInit; // (see refs above)
+-          break;
+         }
+-        default: {
+-          context.response._data = await context.response[responseType]();
++      } catch (error) {
++        // The timeout can also fire while the body is still being read
++        if (
++          context.options.timeout &&
++          (error as Error).name === "TimeoutError"
++        ) {
++          context.error = error as Error;
++          throw createFetchError(context);
+         }
++        throw error;
+       }
+     }
+ 
+diff --git a/test/index.test.ts b/test/index.test.ts
+index 5ac20b0..a64af08 100644
+--- a/test/index.test.ts
++++ b/test/index.test.ts
+@@ -9,7 +9,7 @@ import {
+ } from "vitest";
+ import { Readable } from "node:stream";
+ import { H3, HTTPError, readBody, serve } from "h3";
+-import { $fetch } from "../src/index.ts";
++import { $fetch, FetchError, FetchTimeoutError } from "../src/index.ts";
+ 
+ describe("ofetch", () => {
+   let listener: ReturnType<typeof serve>;
+@@ -56,6 +56,16 @@ describe("ofetch", () => {
+         "/204",
+         () => null // eslint-disable-line unicorn/no-null
+       )
++      .all(
++        "/slow-body",
++        () =>
++          new ReadableStream({
++            start(controller) {
++              // Send headers and a first chunk, then never finish
++              controller.enqueue(new TextEncoder().encode("partial"));
++            },
++          })
++      )
+       .all("/timeout", async () => {
+         await new Promise((resolve) => {
+           setTimeout(() => {
+@@ -344,6 +354,41 @@ describe("ofetch", () => {
+     });
+   });
+ 
++  it("throws FetchTimeoutError when timeout is exceeded", async () => {
++    // Default retry (GET) and no retry
++    for (const retry of [undefined, 0]) {
++      const error = await $fetch(getURL("timeout"), {
++        timeout: 100,
++        retry,
++      }).catch((error_: any) => error_);
++      expect(error).to.be.instanceOf(FetchTimeoutError);
++      expect(error).to.be.instanceOf(FetchError);
++      expect(error.name).to.equal("FetchTimeoutError");
++      expect(error.code).to.equal("TIMEOUT");
++    }
++  });
++
++  it("throws FetchTimeoutError when timeout hits while reading body", async () => {
++    const error = await $fetch(getURL("slow-body"), {
++      timeout: 100,
++      retry: 0,
++    }).catch((error_: any) => error_);
++    expect(error).to.be.instanceOf(FetchTimeoutError);
++    expect(error.status).to.equal(200);
++  });
++
++  it("does not throw FetchTimeoutError on manual abort", async () => {
++    const controller = new AbortController();
++    setTimeout(() => controller.abort(), 50);
++    const error = await $fetch(getURL("timeout"), {
++      timeout: 5000,
++      retry: 0,
++      signal: controller.signal,
++    }).catch((error_: any) => error_);
++    expect(error).to.be.instanceOf(FetchError);
++    expect(error).not.to.be.instanceOf(FetchTimeoutError);
++  });
++
+   it("deep merges defaultOptions", async () => {
+     const _customFetch = $fetch.create({
+       query: {

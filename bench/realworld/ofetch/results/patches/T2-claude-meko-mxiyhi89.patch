@@ -1,0 +1,160 @@
+diff --git a/README.md b/README.md
+index bf99be5..31c7ecf 100644
+--- a/README.md
++++ b/README.md
+@@ -114,7 +114,9 @@ await ofetch("/url", { ignoreResponseError: true });
+ 
+ You can specify the amount of retry and delay between them using `retry` and `retryDelay` options and also pass a custom array of codes using `retryStatusCodes` option.
+ 
+-The default for `retry` is `1` retry, except for `POST`, `PUT`, `PATCH`, and `DELETE` methods where `ofetch` does not retry by default to avoid introducing side effects. If you set a custom value for `retry` it will **always retry** for all requests.
++Only idempotent methods (`GET`, `HEAD`, `OPTIONS`, `PUT`, and `DELETE`) are retried. `POST` and `PATCH` are **never retried**, even if you set `retry`, because the server could apply the request more than once.
++
++The default for `retry` is `1` retry, except for `PUT` and `DELETE` methods where `ofetch` does not retry unless you set `retry`.
+ 
+ The default for `retryDelay` is `0` ms.
+ 
+diff --git a/src/fetch.ts b/src/fetch.ts
+index 10c9158..f787d13 100644
+--- a/src/fetch.ts
++++ b/src/fetch.ts
+@@ -30,6 +30,10 @@ const retryStatusCodes = new Set([
+   504, // Gateway Timeout
+ ]);
+ 
++// https://www.rfc-editor.org/rfc/rfc9110#section-9.2.2
++// Only these methods are ever retried, repeating any other one may apply it twice (ADR-F02)
++const idempotentMethods = new Set(["GET", "HEAD", "OPTIONS", "PUT", "DELETE"]);
++
+ // https://developer.mozilla.org/en-US/docs/Web/API/Response/body
+ const nullBodyResponses = new Set([101, 204, 205, 304]);
+ 
+@@ -45,13 +49,23 @@ export function createFetch(globalOptions: CreateFetchOptions = {}): $Fetch {
+         context.error.name === "AbortError" &&
+         !context.options.timeout) ||
+       false;
++    // The method can also come from a `Request` object
++    const method = (
++      context.options.method ||
++      (context.request as Request).method ||
++      "GET"
++    ).toUpperCase();
+     // Retry
+-    if (context.options.retry !== false && !isAbort) {
++    if (
++      context.options.retry !== false &&
++      !isAbort &&
++      idempotentMethods.has(method)
++    ) {
+       let retries;
+       if (typeof context.options.retry === "number") {
+         retries = context.options.retry;
+       } else {
+-        retries = isPayloadMethod(context.options.method) ? 0 : 1;
++        retries = isPayloadMethod(method) ? 0 : 1;
+       }
+ 
+       const responseCode = (context.response && context.response.status) || 500;
+diff --git a/src/types.ts b/src/types.ts
+index 66a84fa..3001242 100644
+--- a/src/types.ts
++++ b/src/types.ts
+@@ -61,6 +61,10 @@ export interface FetchOptions<R extends ResponseType = ResponseType, T = any>
+   /** timeout in milliseconds */
+   timeout?: number;
+ 
++  /**
++   * Number of retries. Only idempotent methods (GET, HEAD, OPTIONS, PUT, DELETE)
++   * are retried, POST and PATCH never are.
++   */
+   retry?: number | false;
+ 
+   /** Delay between retries in milliseconds. */
+diff --git a/test/index.test.ts b/test/index.test.ts
+index 5ac20b0..75875b9 100644
+--- a/test/index.test.ts
++++ b/test/index.test.ts
+@@ -17,6 +17,7 @@ describe("ofetch", () => {
+     listener.url! + (url.replace(/^\//, "") || "");
+ 
+   const fetch = vi.spyOn(globalThis, "fetch");
++  let hits = 0;
+ 
+   beforeAll(async () => {
+     const app = new H3({ debug: true })
+@@ -52,6 +53,14 @@ describe("ofetch", () => {
+         () => new HTTPError({ status: 403, statusMessage: "Forbidden" })
+       )
+       .all("/408", () => new HTTPError({ status: 408 }))
++      .all("/count", () => {
++        hits++;
++        return new HTTPError({ status: 503 });
++      })
++      .all("/count-hang", () => {
++        hits++;
++        return new Promise((resolve) => setTimeout(resolve, 500));
++      })
+       .all(
+         "/204",
+         () => null // eslint-disable-line unicorn/no-null
+@@ -73,6 +82,7 @@ describe("ofetch", () => {
+ 
+   beforeEach(() => {
+     fetch.mockClear();
++    hits = 0;
+   });
+ 
+   it("ok", async () => {
+@@ -295,6 +305,53 @@ describe("ofetch", () => {
+     expect(race).to.equal("fast");
+   });
+ 
++  it.each(["GET", "HEAD", "OPTIONS", "PUT", "DELETE", "put"])(
++    "retries idempotent method %s",
++    async (method) => {
++      await expect(
++        $fetch(getURL("count"), { method, retry: 3 })
++      ).rejects.toThrow("503");
++      expect(hits).to.equal(4);
++    }
++  );
++
++  it.each(["POST", "PATCH", "post", "patch"])(
++    "never retries %s, even with retry set",
++    async (method) => {
++      await expect(
++        $fetch(getURL("count"), { method, retry: 3 })
++      ).rejects.toThrow("503");
++      expect(hits).to.equal(1);
++    }
++  );
++
++  it.each(["POST", "PATCH"])(
++    "never retries a %s Request object",
++    async (method) => {
++      for (const options of [{}, { retry: 3 }]) {
++        hits = 0;
++        const request = new Request(getURL("count"), { method });
++        await expect($fetch(request, options)).rejects.toThrow("503");
++        expect(hits).to.equal(1);
++      }
++    }
++  );
++
++  it("never retries POST from default options", async () => {
++    const customFetch = $fetch.create({ retry: 3 });
++    await expect(
++      customFetch(getURL("count"), { method: "POST" })
++    ).rejects.toThrow("503");
++    expect(hits).to.equal(1);
++  });
++
++  it("never retries POST on timeout", async () => {
++    await expect(
++      $fetch(getURL("count-hang"), { method: "POST", retry: 3, timeout: 100 })
++    ).rejects.toThrow(/timeout/);
++    expect(hits).to.equal(1);
++  });
++
+   it("abort with retry", async () => {
+     const controller = new AbortController();
+     async function abortHandle() {

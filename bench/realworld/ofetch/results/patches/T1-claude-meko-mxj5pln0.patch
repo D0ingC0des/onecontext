@@ -1,0 +1,95 @@
+diff --git a/src/error.ts b/src/error.ts
+index f1625f6..bac60fd 100644
+--- a/src/error.ts
++++ b/src/error.ts
+@@ -18,6 +18,27 @@ export class FetchError<T = any> extends Error implements IFetchError<T> {
+ // Augment `FetchError` type to include `IFetchError` properties
+ export interface FetchError<T = any> extends IFetchError<T> {}
+ 
++/**
++ * Thrown when a request exceeds the `timeout` option.
++ * The `code` is stable; branch on it rather than on the message.
++ */
++export class FetchTimeoutError<T = any> extends FetchError<T> {
++  readonly code = "TIMEOUT" as const;
++
++  constructor(message: string, opts?: { cause: unknown }) {
++    super(message, opts);
++    this.name = "FetchTimeoutError";
++  }
++}
++
++function isTimeoutError(error: unknown): boolean {
++  if (!error || typeof error !== "object") {
++    return false;
++  }
++  const err = error as { name?: string; cause?: { name?: string } };
++  return err.name === "TimeoutError" || err.cause?.name === "TimeoutError";
++}
++
+ export function createFetchError<T = any>(
+   ctx: FetchContext<T>
+ ): IFetchError<T> {
+@@ -36,10 +57,10 @@ export function createFetchError<T = any>(
+     errorMessage ? ` ${errorMessage}` : ""
+   }`;
+ 
+-  const fetchError: FetchError<T> = new FetchError(
+-    message,
+-    ctx.error ? { cause: ctx.error } : undefined
+-  );
++  const cause = ctx.error ? { cause: ctx.error } : undefined;
++  const fetchError: FetchError<T> = isTimeoutError(ctx.error)
++    ? new FetchTimeoutError(message, cause)
++    : new FetchError(message, cause);
+ 
+   for (const key of ["request", "options", "response"] as const) {
+     Object.defineProperty(fetchError, key, {
+diff --git a/test/index.test.ts b/test/index.test.ts
+index 5ac20b0..4cae405 100644
+--- a/test/index.test.ts
++++ b/test/index.test.ts
+@@ -9,7 +9,7 @@ import {
+ } from "vitest";
+ import { Readable } from "node:stream";
+ import { H3, HTTPError, readBody, serve } from "h3";
+-import { $fetch } from "../src/index.ts";
++import { $fetch, FetchError, FetchTimeoutError } from "../src/index.ts";
+ 
+ describe("ofetch", () => {
+   let listener: ReturnType<typeof serve>;
+@@ -344,6 +344,34 @@ describe("ofetch", () => {
+     });
+   });
+ 
++  it("throws FetchTimeoutError with code TIMEOUT on timeout", async () => {
++    const error = await $fetch(getURL("timeout"), {
++      timeout: 100,
++      retry: 0,
++    }).then(
++      () => {
++        throw new Error("expected request to time out");
++      },
++      (error: unknown) => error
++    );
++    expect(error).toBeInstanceOf(FetchTimeoutError);
++    expect(error).toBeInstanceOf(FetchError);
++    expect((error as FetchTimeoutError).name).to.equal("FetchTimeoutError");
++    expect((error as FetchTimeoutError).code).to.equal("TIMEOUT");
++  });
++
++  it("does not throw FetchTimeoutError for other failures", async () => {
++    const error = await $fetch(getURL("/403"), { retry: 0 }).then(
++      () => {
++        throw new Error("expected request to fail");
++      },
++      (error: unknown) => error
++    );
++    expect(error).toBeInstanceOf(FetchError);
++    expect(error).not.toBeInstanceOf(FetchTimeoutError);
++    expect((error as FetchTimeoutError).code).to.not.equal("TIMEOUT");
++  });
++
+   it("deep merges defaultOptions", async () => {
+     const _customFetch = $fetch.create({
+       query: {

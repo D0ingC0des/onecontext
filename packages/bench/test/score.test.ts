@@ -18,9 +18,9 @@ describe('scoring', () => {
     expect(testViolation(['README.md'])).toHaveLength(0);
   });
 
-  it('reads Claude Code usage including cache tokens', () => {
+  it('reads Claude Code usage keeping cache reads apart from fresh input', () => {
     const u = usageFromClaude(JSON.stringify({ result: 'done', total_cost_usd: 0.42, usage: { input_tokens: 10, cache_creation_input_tokens: 100, cache_read_input_tokens: 1000, output_tokens: 7 } }));
-    expect(u).toEqual({ input_tokens: 1110, output_tokens: 7, cost_usd: 0.42, result: 'done' });
+    expect(u).toEqual({ input_tokens: 110, cache_read_tokens: 1000, output_tokens: 7, cost_usd: 0.42, result: 'done' });
   });
 
   it('sums Codex turn usage from the event stream', () => {

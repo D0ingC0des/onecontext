@@ -1,0 +1,128 @@
+diff --git a/src/utils.ts b/src/utils.ts
+index 3bc0dbf..f8a5bb9 100644
+--- a/src/utils.ts
++++ b/src/utils.ts
+@@ -112,12 +112,40 @@ export function resolveFetchOptions<
+   return {
+     ...defaults,
+     ...input,
++    ...mergeHooks(input, defaults),
+     query,
+     params: query,
+     headers,
+   };
+ }
+ 
++const hookKeys = [
++  "onRequest",
++  "onRequestError",
++  "onResponse",
++  "onResponseError",
++] as const;
++
++// Hooks from defaults and call options are combined (defaults first) instead of overriding each other.
++function mergeHooks<R extends ResponseType = ResponseType, T = any>(
++  input: FetchOptions<R, T> | undefined,
++  defaults: FetchOptions<R, T> | undefined
++): Partial<Pick<FetchOptions<R, T>, (typeof hookKeys)[number]>> {
++  const merged: Partial<Pick<FetchOptions<R, T>, (typeof hookKeys)[number]>> =
++    {};
++  for (const key of hookKeys) {
++    const defaultHooks = defaults?.[key];
++    const inputHooks = input?.[key];
++    if (defaultHooks && inputHooks) {
++      merged[key] = [
++        ...(Array.isArray(defaultHooks) ? defaultHooks : [defaultHooks]),
++        ...(Array.isArray(inputHooks) ? inputHooks : [inputHooks]),
++      ] as any;
++    }
++  }
++  return merged;
++}
++
+ function mergeHeaders(
+   input: HeadersInit | undefined,
+   defaults: HeadersInit | undefined,
+diff --git a/test/index.test.ts b/test/index.test.ts
+index 5ac20b0..a5227e3 100644
+--- a/test/index.test.ts
++++ b/test/index.test.ts
+@@ -505,6 +505,78 @@ describe("ofetch", () => {
+     expect(onResponseError).toHaveBeenCalledTimes(2);
+   });
+ 
++  it("runs both instance default hooks and call hooks", async () => {
++    const calls: string[] = [];
++    const _customFetch = $fetch.create({
++      onRequest: () => {
++        calls.push("default:onRequest");
++      },
++      onResponse: [
++        () => {
++          calls.push("default:onResponse");
++        },
++      ],
++    });
++
++    await _customFetch(getURL("/ok"), {
++      onRequest: () => {
++        calls.push("call:onRequest");
++      },
++      onResponse: () => {
++        calls.push("call:onResponse");
++      },
++    });
++
++    expect(calls).toEqual([
++      "default:onRequest",
++      "call:onRequest",
++      "default:onResponse",
++      "call:onResponse",
++    ]);
++  });
++
++  it("runs both default and call onResponseError hooks on error responses", async () => {
++    const defaultOnResponseError = vi.fn();
++    const callOnResponseError = vi.fn();
++    const _customFetch = $fetch.create({
++      onResponseError: defaultOnResponseError,
++    });
++
++    await _customFetch(getURL("/403"), {
++      onResponseError: [callOnResponseError],
++    }).catch((error: any) => error);
++
++    expect(defaultOnResponseError).toHaveBeenCalledOnce();
++    expect(callOnResponseError).toHaveBeenCalledOnce();
++  });
++
++  it("runs default onRequestError hook alongside call onRequestError hook", async () => {
++    const defaultOnRequestError = vi.fn();
++    const callOnRequestError = vi.fn();
++    const _customFetch = $fetch.create({
++      onRequestError: defaultOnRequestError,
++    });
++
++    await expect(
++      _customFetch("http://127.0.0.1:1/unreachable", {
++        retry: false,
++        onRequestError: callOnRequestError,
++      })
++    ).rejects.toThrow();
++
++    expect(defaultOnRequestError).toHaveBeenCalledOnce();
++    expect(callOnRequestError).toHaveBeenCalledOnce();
++  });
++
++  it("keeps call hooks as-is when instance has no default hooks", async () => {
++    const onRequest = vi.fn();
++    const _customFetch = $fetch.create({ headers: { "x-a": "1" } });
++
++    await _customFetch(getURL("/ok"), { onRequest });
++
++    expect(onRequest).toHaveBeenCalledOnce();
++  });
++
+   it("default fetch options", async () => {
+     await $fetch("https://jsonplaceholder.typicode.com/todos/1", {});
+     expect(fetch).toHaveBeenCalledOnce();

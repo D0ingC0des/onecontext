@@ -6,6 +6,12 @@
   "state": "learning"
  },
  {
+  "agent": "codex:ofetch",
+  "text": "ADR-F06: ofetch query booleans serialize as 1 and 0, preserving false values; query serialization tests assert the raw request query string.",
+  "created_at": "2026-12-11T16:56:37.359566Z",
+  "state": "learning"
+ },
+ {
   "agent": "claude_code:ofetch",
   "text": "ADR-F01: FetchTimeoutError (extends FetchError, code \"TIMEOUT\") is now implemented in src/error.ts and chosen by createFetchError when the fetch error or its cause is a TimeoutError; it covers only the fetch phase, not timeouts that fire while the body is read.",
   "created_at": "2026-12-11T15:46:13.139013Z",

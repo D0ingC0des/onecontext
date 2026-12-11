@@ -1,0 +1,33 @@
+# Refreshes the dashboard's shared-memory timeline from Meko every 6 hours (and on demand).
+# The Meko key stays in GitHub secrets; Vercel only ever sees the committed src/memory.json.
+# Cost: 2 Meko requests per datapack per run (learnings + promoted). Commits only when something changed,
+# and that commit is what redeploys the dashboard.
+name: memory-snapshot
+on:
+  schedule: [{ cron: '17 */6 * * *' }]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: memory-snapshot, cancel-in-progress: false }
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Snapshot memories
+        working-directory: apps/dashboard
+        env:
+          MEKO_API_KEY: ${{ secrets.MEKO_API_KEY }}
+          # taskapi + ofetch datapacks
+          MEKO_DATAPACK_ID: d6065d5f-c144-41a4-aef2-62a1b6f9e641,f435269e-2a8a-4b8d-af8c-86552afcb943
+        run: node scripts/memory-snapshot.ts
+      - name: Commit if changed
+        run: |
+          git diff --quiet -- apps/dashboard/src/memory.json && { echo "no change"; exit 0; }
+          git config user.name "onecontext-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/dashboard/src/memory.json
+          git commit -m "chore(dashboard): refresh shared-memory timeline"
+          git push

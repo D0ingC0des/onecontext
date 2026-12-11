@@ -43,12 +43,13 @@ every coding agent on the team. Do not copy rules into this file; read them from
 
 const STYLE_GUIDE = `# Style guide
 
-The single source of the team's coding standards. Give each rule an id, a one-line statement and the ADR behind it.
+The single source of the team's coding standards. Give each rule an id, a one-line statement, the ADR behind it and the question an agent would ask
+(the upload script turns the questions into context/FAQ.md, which agents' searches match best).
 This folder is uploaded to the Meko knowledge base; agent files only point here.
 
-| Id | Rule | ADR |
-|---|---|---|
-| R01 | _Example: API errors are always \`{ code, message }\`_ | ADR-001 |
+| Id | Rule | ADR | Question |
+|---|---|---|---|
+| R01 | _Example: API errors are always \`{ code, message }\`_ | ADR-001 | How must the API return errors? |
 `;
 
 const ADR_TEMPLATE = `# ADR-001: <decision title> (R01)

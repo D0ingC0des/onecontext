@@ -3,7 +3,9 @@
 // Usage: MEKO_API_KEY=... MEKO_DATAPACK_ID=... node scripts/upload-context.mjs
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { faqFromStyleGuide } from '../packages/cli/src/faq.mjs';
 
 const API = process.env.MEKO_API_URL ?? 'https://api.mekodata.ai/api/v1';
 const KEY = process.env.MEKO_API_KEY;
@@ -15,6 +17,11 @@ const walk = (dir) => readdirSync(dir).flatMap((f) => {
   const p = join(dir, f);
   return statSync(p).isDirectory() ? walk(p) : p.endsWith('.md') ? [p] : [];
 });
+
+// context/FAQ.md is generated from the guide's Question column, so it never drifts from the rules.
+const guidePath = join('context', 'STYLE_GUIDE.md');
+const faq = existsSync(guidePath) ? faqFromStyleGuide(readFileSync(guidePath, 'utf8')) : null;
+if (faq) { writeFileSync(join('context', 'FAQ.md'), faq); console.log('• context/FAQ.md generated from STYLE_GUIDE.md'); }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

@@ -5,7 +5,7 @@
   "type": "module",
   "bin": { "onecontext": "bin/onecontext.mjs" },
   "scripts": {
-    "test": "node --test test/init.test.mjs",
+    "test": "node --test test/init.test.mjs test/faq.test.mjs",
     "lint": "node --check bin/onecontext.mjs && node --check src/init.mjs"
   }
 }

@@ -96,6 +96,14 @@ export function App({ initial }: { initial: Summary }): ReactElement {
   const meta = Object.fromEntries(data.byTask.map((t) => [t.task_id, { title: t.title, repo: t.repo }]));
   const tasks = taskDetails(measured.runs, meta);
   const rf = rulesFollowed(measured.runs);
+  // Per task: every isolated agent/model (primary first); before isolation, the pilot runs.
+  const listRuns = measured.isolated ? data.runs.filter((r) => r.isolated) : measured.runs;
+  const who = (r: { model?: string | null; agent: string }) => r.model ?? r.agent;
+  const perTask = [...new Set(listRuns.map((r) => r.task_id))].sort().map((id) => {
+    const rs = listRuns.filter((r) => r.task_id === id);
+    const labels = [...new Set(rs.map(who))].sort((a, b) => (a === PRIMARY_MODEL ? -1 : b === PRIMARY_MODEL ? 1 : a.localeCompare(b)));
+    return { id, title: meta[id]?.title ?? id, repo: meta[id]?.repo ?? '', agents: labels.map((l) => ({ l, d: taskDetails(rs.filter((r) => who(r) === l), meta)[0]! })) };
+  });
   // Other isolated agents/models, shown next to the headline so the figure is not read as the only one.
   const others = [...new Set(data.runs.filter((r) => r.isolated && r.rules_checked && r.model !== PRIMARY_MODEL).map((r) => r.model ?? r.agent))]
     .map((m) => ({ m, rf: rulesFollowed(data.runs.filter((r) => r.isolated && (r.model ?? r.agent) === m)) }));
@@ -166,21 +174,26 @@ export function App({ initial }: { initial: Summary }): ReactElement {
         <h2>Per task</h2>
         <p className="muted">Each task, without and with Meko. Rules: hidden checks of the team's own conventions, run after the agent finishes. Tokens: fresh input plus output (prompt-cache reads are billed at about a tenth and left out). Cost: as billed.</p>
         <ul className="task-list">
-          {tasks.map((t) => (
-            <li key={t.task_id} className="task-item">
-              <div className="task-head"><span className="rule-id">{t.task_id}</span> <strong>{t.title}</strong>{t.repo ? <span className="muted"> · {t.repo}</span> : null}</div>
-              <dl className="task-sides">
-                {(['baseline', 'meko'] as const).map((m) => (
-                  <div key={m} className={`task-side task-side-${m}`}>
-                    <dt>{MODE_LABEL[m]} <span className="muted">({t[m].runs} run{t[m].runs === 1 ? '' : 's'})</span></dt>
-                    <dd>{t[m].rules ? <><strong>{t[m].rules!.passed}/{t[m].rules!.checked}</strong> rules followed · </> : <><strong>{t[m].violations}</strong> lint violations · </>}{fmtUsd(t[m].cost)} · {fmtK(t[m].tokens)} tokens</dd>
-                  </div>
-                ))}
-              </dl>
+          {perTask.map((t) => (
+            <li key={t.id} className="task-item">
+              <div className="task-head"><span className="rule-id">{t.id}</span> <strong>{t.title}</strong>{t.repo ? <span className="muted"> · {t.repo}</span> : null}</div>
+              {t.agents.map(({ l, d }) => (
+                <div key={l} className="task-agent">
+                  <div className="task-agent-name">{l}</div>
+                  <dl className="task-sides">
+                    {(['baseline', 'meko'] as const).map((m) => (
+                      <div key={m} className={`task-side task-side-${m}`}>
+                        <dt>{MODE_LABEL[m]} <span className="muted">({d[m].runs} run{d[m].runs === 1 ? '' : 's'})</span></dt>
+                        <dd>{d[m].runs === 0 ? '–' : <>{d[m].rules ? <><strong>{d[m].rules!.passed}/{d[m].rules!.checked}</strong> rules followed</> : <><strong>{d[m].violations}</strong> lint violations</>}{d[m].cost !== null ? <> · {fmtUsd(d[m].cost)}</> : null} · {fmtK(d[m].tokens)} tokens</>}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              ))}
             </li>
           ))}
         </ul>
-        {tasks.length < 3 && <p className="empty-note">More tasks arrive with the full benchmark in January.</p>}
+        {perTask.length < 4 && <p className="empty-note">More tasks arrive with the full benchmark in January.</p>}
       </section>
 
       <section className="card">

@@ -26,6 +26,21 @@ Built for **ContextCon: Remember Everything**, theme 1, *One Memory, Every Codin
 4. **Measured, not claimed.** The same 10 feature tasks run with and without Meko, in clean worktrees, scored by lint
    rules, tests and each agent's own token report.
 
+## Rules files per agent vs. one shared memory
+
+| | Rules file per agent (`CLAUDE.md`, `AGENTS.md`, `.cursorrules`…) | OneContext (one Meko datapack) |
+|---|---|---|
+| **Where the standards live** | A copy in each agent's file, edited by hand | Once, in the datapack's knowledge base (`context/`) |
+| **Keeping agents in sync** | Every change has to be repeated in every file, and copies drift | Every agent reads the same source; the agent files only hold the protocol |
+| **A decision made in one session** | Lost when the session ends, unless someone writes it down | `memory_add` saves it; the next agent finds it with `memory_search` |
+| **A human correction** | Fixed in that chat only, so the same mistake comes back elsewhere | Saved as a memory, so no other agent repeats it |
+| **What gets loaded** | The whole file, on every task, relevant or not | Only what `context_search` returns for the task at hand |
+| **Code review** | Reviewer needs its own copy of the rules | The review agent cites the ADR or memory it used, on every PR |
+| **Measured cost** | Pilot task T04 without Meko: 690k tokens | Same task with Meko: 303k tokens (−56%), 0 violations, tests passing |
+
+The pilot is a single task. The full benchmark (10 tasks × 2 modes × 2 agents) runs in January, and its
+results replace this line on the [dashboard](https://onecontext-dashboard.vercel.app).
+
 ## How Meko is used
 
 | Meko feature | Where | What for |

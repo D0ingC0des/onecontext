@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fmtK, headline, pairByRule, pairByTask, runCost, costSummary, agentLabel, sortTimeline } from '../src/model.js';
+import { fmtK, headline, measuredRuns, headlineFromRuns, pairByRule, pairByTask, runCost, costSummary, agentLabel, sortTimeline } from '../src/model.js';
 
 describe('dashboard model', () => {
   it('weights averages by run count and computes the token reduction', () => {
@@ -70,5 +70,19 @@ describe('timeline', () => {
       { agent: 'claude_code', text: 'a', created_at: '2026-12-09T15:00:00Z', state: 'learning' },
     ]);
     expect(t.map((e) => e.text)).toEqual(['a', 'b']);
+  });
+});
+
+describe('measured runs', () => {
+  const run = (mode: 'baseline' | 'meko', over: object) => ({ task_id: 'T04', mode, agent: 'claude', total_tokens: 100, tests_passed: true, finished_at: '', violations: 0, ...over });
+  it('uses the pilot until both modes have an isolated run on the primary model', () => {
+    const pilot = [run('baseline', {}), run('meko', {})];
+    expect(measuredRuns([...pilot, run('baseline', { isolated: true, model: 'claude-sonnet-5-5' })])).toMatchObject({ isolated: false, runs: pilot });
+  });
+  it('switches to isolated primary-model runs and ignores other models', () => {
+    const iso = [run('baseline', { isolated: true, model: 'claude-sonnet-5-5', total_tokens: 200 }), run('meko', { isolated: true, model: 'claude-sonnet-5-5', total_tokens: 100 })];
+    const m = measuredRuns([run('baseline', {}), run('meko', { isolated: true, model: 'claude-haiku-5-5' }), ...iso]);
+    expect(m).toEqual({ isolated: true, runs: iso });
+    expect(headlineFromRuns(m.runs).tokenReductionPct).toBe(50);
   });
 });

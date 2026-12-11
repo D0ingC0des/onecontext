@@ -6,7 +6,9 @@ export interface TaskRow { task_id: string; title: string; mode: Mode; avg_token
 export interface RuleRow { rule_id: string; mode: Mode; violations: number }
 export interface RunRow { task_id: string; mode: Mode; agent: string; input_tokens?: number; output_tokens?: number; cost_usd?: number | string | null; total_tokens: number; tests_passed: boolean; finished_at: string; violations: number;
   /** Traceability, null on runs recorded before isolation (the T04 pilot). */
-  isolated?: boolean | null; meko_searches?: number | null; patch_path?: string | null }
+  isolated?: boolean | null; meko_searches?: number | null; patch_path?: string | null;
+  /** Null on runs recorded before 2026-12-11. cache_read_tokens null means total_tokens still includes cache reads. */
+  model?: string | null; cache_read_tokens?: number | null }
 export interface Summary { byMode: ModeRow[]; byTask: TaskRow[]; byRule: RuleRow[]; runs: RunRow[] }
 
 export interface Headline {
@@ -32,6 +34,45 @@ export function headline(rows: ModeRow[]): Headline {
     violations: { baseline: agg('baseline', (r) => r.avg_violations), meko: agg('meko', (r) => r.avg_violations) },
     testsPassedPct: { baseline: agg('baseline', (r) => r.pct_tests_passed), meko: agg('meko', (r) => r.pct_tests_passed) },
   };
+}
+
+/** The model the headline is measured on. Other models' runs stay in the Runs table. */
+export const PRIMARY_MODEL = 'claude-sonnet-5-5';
+
+/**
+ * The runs the headline counts: isolated runs on the primary model as soon as there is at least one per mode;
+ * before that, the pilot runs (flagged on the page as a first measurement).
+ */
+export function measuredRuns(runs: RunRow[]): { runs: RunRow[]; isolated: boolean } {
+  const iso = runs.filter((r) => r.isolated && r.model === PRIMARY_MODEL);
+  const both = iso.some((r) => r.mode === 'baseline') && iso.some((r) => r.mode === 'meko');
+  return both ? { runs: iso, isolated: true } : { runs: runs.filter((r) => !r.isolated), isolated: false };
+}
+
+/** Headline averages straight from run rows (same shape as headline()). */
+export function headlineFromRuns(runs: RunRow[]): Headline {
+  const avg = (mode: Mode, pick: (r: RunRow) => number): number | null => {
+    const rs = runs.filter((r) => r.mode === mode);
+    return rs.length ? rs.reduce((a, r) => a + pick(r), 0) / rs.length : null;
+  };
+  const tokens = { baseline: avg('baseline', (r) => r.total_tokens), meko: avg('meko', (r) => r.total_tokens) };
+  return {
+    runs: runs.length,
+    tokens,
+    tokenReductionPct: tokens.baseline && tokens.meko !== null ? (1 - tokens.meko / tokens.baseline) * 100 : null,
+    violations: { baseline: avg('baseline', (r) => r.violations), meko: avg('meko', (r) => r.violations) },
+    testsPassedPct: { baseline: avg('baseline', (r) => (r.tests_passed ? 100 : 0)), meko: avg('meko', (r) => (r.tests_passed ? 100 : 0)) },
+  };
+}
+
+/** Per-task averages from run rows, both modes side by side. */
+export function tasksFromRuns(runs: RunRow[], titles: Record<string, string>): { task_id: string; title: string; baseline: number | null; meko: number | null }[] {
+  const ids = [...new Set(runs.map((r) => r.task_id))].sort();
+  const avg = (id: string, mode: Mode): number | null => {
+    const rs = runs.filter((r) => r.task_id === id && r.mode === mode);
+    return rs.length ? rs.reduce((a, r) => a + r.total_tokens, 0) / rs.length : null;
+  };
+  return ids.map((id) => ({ task_id: id, title: titles[id] ?? id, baseline: avg(id, 'baseline'), meko: avg(id, 'meko') }));
 }
 
 /** One row per task with both modes side by side, in task order. */

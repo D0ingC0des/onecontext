@@ -11,10 +11,9 @@
 //   meko:     the repo's CLAUDE.md / AGENTS.md (protocol only, no rules) + Meko MCP enabled.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { saveRun, type RunRecord } from './db.js';
-import { assertCanRun, CLAUDE_EXE, claudeArgs, ISOLATED, parseStream, type Trace } from './claude-headless.js';
+import { assertCanRun, benchTmp, CLAUDE_EXE, claudeArgs, ISOLATED, parseStream, type Trace } from './claude-headless.js';
 import { testViolation, usageFromClaude, usageFromCodex, violationsFromEslint, type Usage, type Violation } from './score.js';
 
 type Mode = 'baseline' | 'meko';
@@ -54,7 +53,7 @@ function prompt(task: Task): string {
 }
 
 function prepareWorktree(runId: string, mode: Mode): string {
-  const wt = mkdtempSync(join(tmpdir(), `oc-${runId}-`));
+  const wt = mkdtempSync(join(benchTmp(), `oc-${runId}-`));
   rmSync(wt, { recursive: true, force: true });
   sh('git', ['worktree', 'add', '--detach', wt, 'main'], ROOT);
   rmSync(join(wt, 'context'), { recursive: true, force: true });
@@ -147,9 +146,9 @@ for (let rep = 1; rep <= repeat; rep++) {
           const trace = lastTrace as Trace | null;
           writeFileSync(join(RESULTS, 'patches', `${runId}.patch`), ev.patch);
           const rec = {
-            run_id: runId, task_id: task.id, title: task.title, spec: task.spec, rules: task.rules, agent, mode, rep,
+            run_id: runId, task_id: task.id, title: task.title, spec: task.spec, rules: task.rules, agent, mode, rep, model: agent === 'claude' ? MODEL_CLAUDE : null,
             started_at: started, finished_at: new Date().toISOString(),
-            input_tokens: usage.input_tokens, output_tokens: usage.output_tokens, total_tokens: usage.input_tokens + usage.output_tokens, cost_usd: usage.cost_usd ?? null,
+            input_tokens: usage.input_tokens, output_tokens: usage.output_tokens, total_tokens: usage.input_tokens + usage.output_tokens, cache_read_tokens: usage.cache_read_tokens ?? null, cost_usd: usage.cost_usd ?? null,
             tests_passed: ev.testsPassed, files_changed: ev.changed.length,
             ...(agent === 'claude' && trace ? {
               isolated: ISOLATED,

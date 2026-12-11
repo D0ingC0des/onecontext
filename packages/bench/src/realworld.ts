@@ -9,10 +9,9 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { usageFromClaude, type Usage } from './score.js';
-import { assertCanRun, CLAUDE_EXE, claudeArgs, ISOLATED, parseStream, type Trace } from './claude-headless.js';
+import { assertCanRun, benchTmp, CLAUDE_EXE, claudeArgs, ISOLATED, parseStream, type Trace } from './claude-headless.js';
 // @ts-expect-error plain ESM module without types
 import { apply, plan } from '../../cli/src/init.mjs';
 
@@ -36,7 +35,7 @@ const sh = (cmd: string, args: string[], cwd: string): string => { const [c, a] 
 const run = (cmd: string, args: string[], cwd: string) => { const [c, a] = resolveCmd(cmd, args); return spawnSync(c, a, { cwd, encoding: 'utf8', maxBuffer: 64 << 20 }); };
 
 function prepare(runId: string, mode: Mode): string {
-  const wt = mkdtempSync(join(tmpdir(), `oc-rw-${runId}-`));
+  const wt = mkdtempSync(join(benchTmp(), `oc-rw-${runId}-`));
   sh('git', ['clone', '-q', SOURCE, wt], ROOT);
   sh('git', ['checkout', '-q', COMMIT], wt);
   if (mode === 'meko') apply(plan({ cwd: wt, datapackId: DATAPACK, project: REPO }).steps.filter((s: { path: string }) => !s.path.includes('context') && !s.path.endsWith('.mcp.json')));
@@ -61,6 +60,8 @@ function runClaude(wt: string, mode: Mode, text: string): Usage & { trace: Trace
     const args = claudeArgs({ cwd: wt, model: MODEL, mcpConfig: cfg, allowedTools: ['Read', 'Edit', 'Write', 'Glob', 'Grep', 'Bash(pnpm:*)', 'mcp__meko__*'] });
     const r = spawnSync(CLAUDE_EXE, args, { cwd: wt, input: text, encoding: 'utf8', timeout: TIMEOUT_MS, maxBuffer: 64 << 20 });
     if (r.status !== 0) throw new Error(`claude exited ${r.status}: ${(r.stderr || r.stdout).slice(0, 400)}`);
+    mkdirSync(join(DIR, 'results', 'traces'), { recursive: true });
+    writeFileSync(join(DIR, 'results', 'traces', `${basename(wt)}.jsonl`), r.stdout);
     const trace = parseStream(r.stdout);
     return { ...usageFromClaude(JSON.stringify(trace.final)), trace };
   } finally {
@@ -111,7 +112,7 @@ for (const [ti, task] of tasks.entries()) {
       const rec = {
         run_id: runId, repo: REPO, commit: COMMIT, task_id: task.id, rules: task.rules, agent: 'claude', model: MODEL, mode,
         started_at: started, finished_at: new Date().toISOString(),
-        input_tokens: usage.input_tokens, output_tokens: usage.output_tokens, total_tokens: usage.input_tokens + usage.output_tokens,
+        input_tokens: usage.input_tokens, output_tokens: usage.output_tokens, total_tokens: usage.input_tokens + usage.output_tokens, cache_read_tokens: usage.cache_read_tokens ?? null,
         cost_usd: usage.cost_usd ?? null, files_changed: ev.changed.length,
         suite_passed: ev.suitePassed, tsc_passed: ev.tscPassed, checks: ev.checks,
         convention_followed: ev.checks.every((c) => c.passed),

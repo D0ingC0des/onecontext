@@ -27,7 +27,9 @@ every coding agent on the team. Do not copy rules into this file; read them from
 
 ### Protocol
 1. **Start:** \`conversation_create\` (agent_id above, datapack id above). Reuse its id for every call.
-2. **Before writing code:** \`context_search\` with the task in one sentence. Follow every rule and ADR it returns.
+2. **Before reading or editing any file (required, never skip):** \`context_search\` with the task in one sentence. Follow every rule and ADR it returns.
+   Then list the rule ids that apply to this task and apply each one; a change that breaks a returned rule is wrong
+   even if the tests pass. If the task touches an area the results did not cover, run one more \`context_search\` for it.
 3. **When you make an architecture decision:** \`memory_add\` one sentence, starting with the rule or ADR id if
    there is one. Add the ADR file in \`context/adr/\` too.
 4. **When a human corrects you:** \`memory_add\` the correction, so no other agent repeats the mistake.

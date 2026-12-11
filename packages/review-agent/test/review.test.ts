@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildQuery, buildUserPrompt, changedFiles, formatComment, review } from '../src/review.js';
+import { buildQuery, buildUserPrompt, changedFiles, formatComment, missingTestsViolation, review } from '../src/review.js';
 import type { ReviewDeps } from '../src/review.js';
 import type { ContextSearchResult } from '@onecontext/meko-client';
 
@@ -11,6 +11,13 @@ const DIFF = `diff --git a/apps/taskapi/src/routes/tasks.ts b/apps/taskapi/src/r
 +  await sql\`DELETE FROM onecontext.tasks where id = \${c.req.param('id')}\`;
 +  throw new Error('done');
 +});
+`;
+
+const DIFF_WITH_TEST = `${DIFF}diff --git a/apps/taskapi/test/api.test.ts b/apps/taskapi/test/api.test.ts
+--- a/apps/taskapi/test/api.test.ts
++++ b/apps/taskapi/test/api.test.ts
+@@ -1,1 +1,2 @@
++it('deletes a task', async () => {});
 `;
 
 const ctx: ContextSearchResult = {
@@ -56,7 +63,7 @@ describe('review', () => {
   });
 
   it('drops violations of rules that do not exist', async () => {
-    const out = await review(DIFF, deps([{ rule_id: 'R99', file: 'x', line: null, detail: 'made up', memory_ref: '-' }]));
+    const out = await review(DIFF_WITH_TEST, deps([{ rule_id: 'R99', file: 'x', line: null, detail: 'made up', memory_ref: '-' }]));
     expect(out.violations).toEqual([]);
     expect(out.verdict).toBe('approve');
   });
@@ -77,5 +84,27 @@ describe('claude-cli output', async () => {
   });
   it('fails clearly when there is no JSON', () => {
     expect(() => extractJson('sorry')).toThrow('no JSON');
+  });
+});
+
+describe('R08 (tests per feature)', () => {
+  it('flags a new route with no test change, even when the model misses it', async () => {
+    const out = await review(DIFF, deps([]));
+    expect(out.verdict).toBe('request_changes');
+    expect(out.violations).toEqual([expect.objectContaining({ rule_id: 'R08', file: 'apps/taskapi/src/routes/tasks.ts', memory_ref: 'ADR-008' })]);
+  });
+
+  it('does not flag when the diff also changes apps/taskapi/test', () => {
+    expect(missingTestsViolation(DIFF_WITH_TEST)).toBeNull();
+  });
+
+  it('does not flag a change that adds no route', () => {
+    const diff = DIFF.replace("+app.delete('/tasks/:id', async (c) => {", "+const x = async (c) => {");
+    expect(missingTestsViolation(diff)).toBeNull();
+  });
+
+  it('does not duplicate an R08 the model already reported', async () => {
+    const out = await review(DIFF, deps([{ rule_id: 'R08', file: 'apps/taskapi/src/routes/tasks.ts', line: 1, detail: 'no test', memory_ref: 'ADR-008' }]));
+    expect(out.violations.filter((v) => v.rule_id === 'R08')).toHaveLength(1);
   });
 });

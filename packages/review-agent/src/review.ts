@@ -54,6 +54,27 @@ export function buildQuery(diff: string): string {
   return `Team standards for a change to ${files.join(', ') || 'the codebase'}${topics.length ? ` touching ${topics.join(', ')}` : ''}.`;
 }
 
+const ROUTE_ADDED = /^\+(?!\+\+).*\bapp\.(get|post|put|patch|delete)\(/m;
+
+/**
+ * R08 is about a test that is missing, so no added line "breaks" it and the model never reports it.
+ * Checked here instead: a diff that adds a route under apps/taskapi/src must also touch apps/taskapi/test.
+ */
+export function missingTestsViolation(diff: string): Violation | null {
+  const files = changedFiles(diff);
+  const touchesSrc = files.some((f) => f.startsWith('apps/taskapi/src/'));
+  const touchesTests = files.some((f) => f.startsWith('apps/taskapi/test/'));
+  if (!touchesSrc || touchesTests || !ROUTE_ADDED.test(diff)) return null;
+  const file = files.find((f) => f.includes('/routes/')) ?? files.find((f) => f.startsWith('apps/taskapi/src/')) ?? '';
+  return {
+    rule_id: 'R08',
+    file,
+    line: null,
+    detail: 'New endpoint without a happy-path and an error-path test in apps/taskapi/test.',
+    memory_ref: 'ADR-008',
+  };
+}
+
 export const SYSTEM_PROMPT = `You are the code reviewer for the OneContext TaskAPI team.
 You review a pull request diff ONLY against the team standards and decisions given to you from the team memory.
 Rules have ids R01-R08. Report a violation only when an added line (+) breaks a rule you were given.
@@ -71,6 +92,8 @@ export async function review(diff: string, deps: ReviewDeps): Promise<ReviewOutp
   const ctx = await deps.search(buildQuery(diff));
   const { result, usage, model } = await deps.llm(SYSTEM_PROMPT, buildUserPrompt(diff, ctx));
   const violations = result.violations.filter((v) => (RULE_IDS as readonly string[]).includes(v.rule_id));
+  const r08 = missingTestsViolation(diff);
+  if (r08 && !violations.some((v) => v.rule_id === 'R08')) violations.push(r08);
   return {
     verdict: violations.length > 0 ? 'request_changes' : 'approve',
     summary: result.summary,

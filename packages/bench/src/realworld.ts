@@ -10,6 +10,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { basename, join, resolve } from 'node:path';
+import { deleteRunMemories } from './memory-cleanup.js';
 import { usageFromClaude, usageFromCodex, type Usage } from './score.js';
 import { assertCanRun, benchTmp, CLAUDE_EXE, claudeArgs, codexArgs, codexEnv, codexMekoCalls, ISOLATED, parseStream, type Trace } from './claude-headless.js';
 // @ts-expect-error plain ESM module without types
@@ -124,6 +125,9 @@ for (const [ti, task] of tasks.entries()) {
       const startedOrder = ordered.indexOf(mode) + 1;
       const usage = AGENT === 'codex' ? runCodex(wt, mode, text) : runClaude(wt, mode, text);
       const ev = evaluate(wt, task);
+      // Memories this run wrote describe its own throwaway change; drop them so the next run starts from the same datapack.
+      const memoriesDeleted = mode === 'meko' ? await deleteRunMemories(DATAPACK, new Date(Date.parse(started) - 60_000).toISOString()) : 0;
+      if (memoriesDeleted) console.log(`  cleaned ${memoriesDeleted} memory(ies) written by this run`);
       if (!ev.patch.trim()) usage.trace.contamination.push('empty patch: the agent changed nothing (check write access)');
       writeFileSync(join(RESULTS, 'patches', `${runId}.patch`), ev.patch);
       const rec = {

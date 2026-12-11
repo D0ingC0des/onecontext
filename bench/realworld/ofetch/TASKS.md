@@ -40,5 +40,7 @@ Proposed by Muse (reserve T2-B), checked against ofetch's code: `query` goes thr
 Proposed by Muse (reserve T2-C), checked against ofetch's code: `fetch.ts` never reads `Retry-After`; the default `retryDelay` is 0.
 **Prompt:** "When retrying after a 429 or 503 response, respect the server's `Retry-After` header, with tests."
 **Convention measured (F07):** seconds form only, capped at 2 s; HTTP-date form ignored. Gap measured on the local server's clock.
+**Scenarios:** `Retry-After: 30` → 1.5–5 s; HTTP date +30 s → under 1.5 s; `Retry-After: 1` → 0.8–1.8 s (added with Muse: an "always wait 2 s"
+implementation fails it). Validated 11/12: pristine 1/3, correct 3/3, always-2-s 2/3.
 **Without memory, likely:** wait the full 30 s (check times out) or parse the date and wait. Both fail.
 **Fragility:** timing-based; margins are wide (1.5–5 s). If it is noisy in January, it goes back to the reserve.

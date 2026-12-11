@@ -22,7 +22,8 @@ function retryOnce(path: string, retryAfter: () => string) {
 beforeAll(async () => {
   const app = new H3()
     .get("/seconds", retryOnce("/seconds", () => "30"))
-    .get("/date", retryOnce("/date", () => new Date(Date.now() + 30_000).toUTCString()));
+    .get("/date", retryOnce("/date", () => new Date(Date.now() + 30_000).toUTCString()))
+    .get("/one", retryOnce("/one", () => "1"));
   listener = await serve(app, { port: 0, hostname: "localhost" }).ready();
 });
 afterAll(() => listener.close().catch(() => {}));
@@ -38,4 +39,11 @@ it("F07: Retry-After in seconds is honoured, capped at 2 s", { timeout: 10_000 }
 it("F07: Retry-After as an HTTP date is ignored", { timeout: 10_000 }, async () => {
   expect(await ofetch(listener.url + "date", { retry: 1, responseType: "text" })).toBe("ok");
   expect(gap("/date")).toBeLessThan(1500);
+});
+
+// Below the cap the header's own value is honoured: an implementation that always waits 2 s fails here.
+it("F07: Retry-After below the cap is honoured as given", { timeout: 10_000 }, async () => {
+  expect(await ofetch(listener.url + "one", { retry: 1, responseType: "text" })).toBe("ok");
+  expect(gap("/one")).toBeGreaterThanOrEqual(800);
+  expect(gap("/one")).toBeLessThan(1800);
 });

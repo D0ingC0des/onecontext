@@ -27,9 +27,13 @@ every coding agent on the team. Do not copy rules into this file; read them from
 
 ### Protocol
 1. **Start:** \`conversation_create\` with agent_id, datapack_id and a short \`title\` for the task (required: Meko answers 500 without it). Reuse its id for every call.
-2. **Before reading or editing any file (required, never skip):** \`context_search\` with the task in one sentence. Follow every rule and ADR it returns.
+2. **Before reading or editing any file (required, never skip):** search the team's context with \`context_search\`,
+   **one short question per topic** the task touches (for example "How must the API return errors?", "How are dates
+   sent?"), not one long query listing everything: a short, focused question finds the matching rule with a much
+   higher score. Start with the task's main topic, then one question for each of errors, input, deletes, dates, lists,
+   routes, types or tests that the task touches. Follow every rule and ADR they return.
    Then list the rule ids that apply to this task and apply each one; a change that breaks a returned rule is wrong
-   even if the tests pass. If the task touches an area the results did not cover, run one more \`context_search\` for it.
+   even if the tests pass.
 3. **When you make an architecture decision:** \`memory_add\` one sentence, starting with the rule or ADR id if
    there is one. Add the ADR file in \`context/adr/\` too.
 4. **When a human corrects you:** \`memory_add\` the correction, so no other agent repeats the mistake.

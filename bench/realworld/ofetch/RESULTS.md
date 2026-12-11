@@ -17,6 +17,17 @@
 2. **T2 does not discriminate:** without Meko the agent also retried only idempotent methods (general HTTP knowledge).
 3. **n = 1 per mode**, and the first T1 meko run produced no change for an unknown reason.
 
+## What this means for the T04 pilot on the dashboard
+The T04 pilot (−56%) was recorded with the same runner settings, so it may carry the same contamination in both modes.
+On the dashboard its runs are labelled **pilot**. They are not presented as an isolated measurement until T04 is re-run
+in isolated mode.
+
+## Why 5 runs and not 4
+The first T1-with-Meko run changed no file, and the runner did not record why. T1 with Meko was run again with the trace on;
+that rerun is what revealed the contamination.
+
 ## Next
 Isolate the agent from the operator's user config (skills and memory) and confirm in the trace (no `Skill`, no user memory),
-then replace T2 with a convention that general knowledge cannot guess, and repeat.
+then repeat with the new T2 (F05, hook order: proposed by Muse, checked absent from ofetch's code, and the hidden check verified
+to fail on pristine ofetch and to pass a correct implementation). Each run now also records the exact prompt, the check's
+sha256, its order within the task (the modes alternate), the skills available at start and the token source.

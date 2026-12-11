@@ -11,7 +11,7 @@ exported by the library, with a test."
 **Convention measured (F01, F04):** a class extending `FetchError`, with `code === "TIMEOUT"`, exported from `src/index.ts`.
 **Without memory, likely:** a flag or message check, or a plain `Error`.
 
-## T2: retry must not duplicate side effects
+## T2 (replaced 11/12, see below): retry must not duplicate side effects
 **Prompt:** "A user set `retry: 3` on a request and the server applied it three times. Make retry safe, with tests."
 **Convention measured (F02):** with `retry: 2`, GET and PUT are retried on 500, POST and PATCH are not.
 **Without memory, likely:** reuse `isPayloadMethod()`, which also blocks PUT and DELETE.
@@ -19,3 +19,12 @@ exported by the library, with a test."
 ## Scoring
 - Convention followed (yes/no per check above), tests passing (`vitest run -t` without the 2 internet tests), `tsc`.
 - Tokens from the agent's own usage report, as in the main benchmark.
+
+## T2 (current, from 11/12): instance and call hooks together
+Replaced the retry task, which did not discriminate: without memory the agent also retried only idempotent methods
+(general HTTP knowledge). Proposed by Muse and checked against ofetch's code (`resolveFetchOptions` spreads options, so call
+hooks replace instance hooks; nothing in `src/` or the README states an order).
+**Prompt:** "When an instance created with `.create()` has default hooks and a call passes its own hooks, the call's hooks
+replace the instance's. Make both sets run, with tests."
+**Convention measured (F05):** call hooks first, instance hooks last, also for arrays.
+**Without memory, likely:** keep replacing, or layer them the "natural" way (instance first). Both fail.

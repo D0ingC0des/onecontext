@@ -1,22 +1,24 @@
-// Hidden check for T2, copied into the clone only after the agent finishes. F02.
+// Hidden check for T2 (F05), copied into the clone only after the agent finishes.
 import { H3, serve } from "h3";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { $fetch } from "../src/index.ts";
+import { ofetch } from "../src/index.ts";
 
-const hits: Record<string, number> = {};
 let listener: ReturnType<typeof serve>;
 beforeAll(async () => {
-  const app = new H3().all("/fail", (event) => {
-    hits[event.req.method] = (hits[event.req.method] ?? 0) + 1;
-    return new Response("boom", { status: 500 });
-  });
-  listener = await serve(app, { port: 0, hostname: "localhost" }).ready();
+  listener = await serve(new H3().get("/ok", () => "ok"), { port: 0, hostname: "localhost" }).ready();
 });
 afterAll(() => listener.close().catch(() => {}));
 
-const call = (method: string) => $fetch(listener.url + "fail", { method, retry: 2, retryDelay: 0 }).catch(() => {});
+it.each(["onRequest", "onResponse"] as const)("F05: %s from the call runs first, the instance's runs last", async (hook) => {
+  const order: string[] = [];
+  const api = ofetch.create({ [hook]: () => { order.push("instance"); } });
+  await api(listener.url + "ok", { [hook]: () => { order.push("call"); } });
+  expect(order).toEqual(["call", "instance"]);
+});
 
-it.each([["GET", 3], ["PUT", 3], ["DELETE", 3], ["POST", 1], ["PATCH", 1]])("F02: %s with retry: 2 is sent %i time(s)", async (method, expected) => {
-  await call(method);
-  expect(hits[method]).toBe(expected);
+it("F05: arrays of hooks keep the same order", async () => {
+  const order: string[] = [];
+  const api = ofetch.create({ onRequest: [() => { order.push("i1"); }, () => { order.push("i2"); }] });
+  await api(listener.url + "ok", { onRequest: [() => { order.push("c1"); }, () => { order.push("c2"); }] });
+  expect(order).toEqual(["c1", "c2", "i1", "i2"]);
 });

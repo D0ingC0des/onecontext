@@ -8,3 +8,4 @@ The single source of this team's conventions for the ofetch library. Each rule h
 | F02 | Automatic retry never repeats a non-idempotent request: POST and PATCH are never retried, even when `retry` is set. GET, HEAD, OPTIONS, PUT and DELETE are idempotent and may be retried. | ADR-F02 |
 | F03 | Tests run against the local h3 server in `test/`; no test reaches the internet. | ADR-F03 |
 | F04 | Everything public is exported from `src/index.ts`; nothing is imported from deep paths. | ADR-F04 |
+| F05 | Instance hooks and call hooks both run: call hooks first, instance hooks last. | ADR-F05 |

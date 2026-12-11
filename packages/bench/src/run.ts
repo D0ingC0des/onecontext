@@ -14,7 +14,7 @@ import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmS
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { saveRun, type RunRecord } from './db.js';
-import { assertCanRun, CLAUDE_EXE, claudeArgs, parseStream } from './claude-headless.js';
+import { assertCanRun, CLAUDE_EXE, claudeArgs, ISOLATED, parseStream, type Trace } from './claude-headless.js';
 import { testViolation, usageFromClaude, usageFromCodex, violationsFromEslint, type Usage, type Violation } from './score.js';
 
 type Mode = 'baseline' | 'meko';
@@ -69,8 +69,8 @@ function prepareWorktree(runId: string, mode: Mode): string {
   return wt;
 }
 
-/** Contamination found in the last Claude run (empty when clean). Codex runs are not checked. */
-let lastContamination: string[] = [];
+/** Trace of the last Claude run. Codex runs are not traced. */
+let lastTrace: Trace | null = null;
 
 function runClaude(wt: string, mode: Mode, text: string): Usage {
   const cfg = join(wt, '..', `mcp-${Date.now()}.json`);
@@ -83,7 +83,7 @@ function runClaude(wt: string, mode: Mode, text: string): Usage {
     const r = spawnSync(CLAUDE_EXE, args, { cwd: wt, input: text, encoding: 'utf8', timeout: TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024 });
     if (r.status !== 0) throw new Error(`claude exited ${r.status}: ${r.stderr.slice(0, 400)}`);
     const trace = parseStream(r.stdout);
-    lastContamination = trace.contamination;
+    lastTrace = trace;
     return usageFromClaude(JSON.stringify(trace.final));
   } finally {
     rmSync(cfg, { force: true }); // the file holds the Meko key
@@ -138,21 +138,32 @@ for (let rep = 1; rep <= repeat; rep++) {
         console.log(`▶ ${runId}`);
         const started = new Date().toISOString();
         let wt = '';
+        lastTrace = null;
         try {
           wt = prepareWorktree(runId, mode);
           const usage = agent === 'claude' ? runClaude(wt, mode, prompt(task)) : runCodex(wt, mode, prompt(task));
           const ev = evaluate(wt);
+          // runClaude sets lastTrace; TypeScript cannot see the assignment through the call.
+          const trace = lastTrace as Trace | null;
           writeFileSync(join(RESULTS, 'patches', `${runId}.patch`), ev.patch);
           const rec = {
             run_id: runId, task_id: task.id, title: task.title, spec: task.spec, rules: task.rules, agent, mode, rep,
             started_at: started, finished_at: new Date().toISOString(),
             input_tokens: usage.input_tokens, output_tokens: usage.output_tokens, total_tokens: usage.input_tokens + usage.output_tokens, cost_usd: usage.cost_usd ?? null,
             tests_passed: ev.testsPassed, files_changed: ev.changed.length,
+            ...(agent === 'claude' && trace ? {
+              isolated: ISOLATED,
+              meko_searches: (trace.tools['mcp__meko__context_search'] ?? 0) + (trace.tools['mcp__meko__memory_search'] ?? 0) + (trace.tools['mcp__meko__knowledgebase_search'] ?? 0),
+              tool_calls: trace.tools,
+              mcp_status: trace.mcpStatus,
+            } : {}),
+            patch_path: `bench/results/patches/${runId}.patch`,
           };
-          if (agent === 'claude' && lastContamination.length) {
+          const contamination = agent === 'claude' ? (trace?.contamination ?? []) : [];
+          if (contamination.length) {
             // Kept for the record, never sent to the database the dashboard reads.
-            appendFileSync(join(RESULTS, 'contaminated.jsonl'), JSON.stringify({ ...rec, violations: ev.violations, contamination: lastContamination }) + '\n');
-            console.log(`  INVALID (${lastContamination.join('; ')}): not saved to the database`);
+            appendFileSync(join(RESULTS, 'contaminated.jsonl'), JSON.stringify({ ...rec, violations: ev.violations, contamination }) + '\n');
+            console.log(`  INVALID (${contamination.join('; ')}): not saved to the database`);
           } else {
             await save(rec, ev.violations);
           }

@@ -207,15 +207,18 @@ export function App({ initial }: { initial: Summary }): ReactElement {
 
       <section className="card">
         <h2>Runs</h2>
+        <p className="muted">Every run is a real agent session in a fresh worktree. Isolated runs link to the exact change the agent made.</p>
         <div className="table-wrap" tabIndex={0} aria-label="Runs table, scrolls sideways">
           <table>
-            <thead><tr><th>Task</th><th>Agent</th><th>Mode</th><th className="num">Tokens</th><th className="num"><span className="hide-sm">Violations</span><abbr className="show-sm" title="Violations">Viol.</abbr></th><th>Tests</th><th className="hide-sm">Finished (UTC)</th></tr></thead>
+            <thead><tr><th>Task</th><th>Agent</th><th>Mode</th><th className="num">Tokens</th><th className="num"><span className="hide-sm">Violations</span><abbr className="show-sm" title="Violations">Viol.</abbr></th><th>Tests</th><th>Isolated</th><th className="num hide-sm">Meko searches</th><th className="hide-sm">Finished (UTC)</th></tr></thead>
             <tbody>
               {data.runs.map((r, i) => (
                 <tr key={i}>
-                  <td>{r.task_id}</td><td>{r.agent}</td><td>{MODE_LABEL[r.mode]}</td>
+                  <td>{r.patch_path && r.isolated ? <a href={`${REPO}/blob/main/${r.patch_path}`} title="The change the agent made">{r.task_id}</a> : r.task_id}</td><td>{r.agent}</td><td>{MODE_LABEL[r.mode]}</td>
                   <td className="num">{fmtInt(r.total_tokens)}</td><td className="num">{r.violations}</td>
-                  <td>{r.tests_passed ? 'pass' : 'fail'}</td><td className="hide-sm">{r.finished_at.slice(0, 16).replace('T', ' ')}</td>
+                  <td>{r.tests_passed ? 'pass' : 'fail'}</td>
+                  <td>{r.isolated ? <span className="badge badge-ok" title="Ran with --bare: no personal config reached the agent">yes</span> : <span className="badge" title="Recorded before isolation; being re-measured">pilot</span>}</td>
+                  <td className="num hide-sm">{r.mode === 'meko' && r.meko_searches != null ? r.meko_searches : '–'}</td><td className="hide-sm">{r.finished_at.slice(0, 16).replace('T', ' ')}</td>
                 </tr>
               ))}
             </tbody>

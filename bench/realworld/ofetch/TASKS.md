@@ -28,3 +28,10 @@ hooks replace instance hooks; nothing in `src/` or the README states an order).
 replace the instance's. Make both sets run, with tests."
 **Convention measured (F05):** call hooks first, instance hooks last, also for arrays.
 **Without memory, likely:** keep replacing, or layer them the "natural" way (instance first). Both fail.
+
+## T3 (from 11/12): boolean query values
+Proposed by Muse (reserve T2-B), checked against ofetch's code: `query` goes through ufo's `withQuery`, which spells booleans out.
+**Prompt (v2, neutral):** "Give first-class support to boolean values in the `query` option, with tests."
+**v1 was discarded:** its "serialized in a compact, URL-friendly way" pointed every agent to `1`/`0`, so both modes passed 2/2 (11/12, 6 runs in `results/invalid-t3-prompt-leak.jsonl`).
+**Convention measured (F06):** `true` → `1`, `false` → `0`, `false` never omitted.
+**Without memory, likely:** keep `true`/`false`, or omit `false`. Both fail.

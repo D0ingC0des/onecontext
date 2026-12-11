@@ -6,7 +6,8 @@
 // The repository's own CLAUDE.md, if any, is passed explicitly, since auto-discovery is off.
 //
 // Every run is also checked after the fact: a Skill call or a mention of the operator's memory marks it contaminated.
-import { existsSync, mkdirSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 export const CLAUDE_EXE = join(process.env.APPDATA ?? '', 'npm', 'node_modules', '@anthropic-ai', 'claude-code', 'bin', 'claude.exe');
@@ -101,4 +102,42 @@ export const BENCH_TMP = process.env.BENCH_TMP ?? (process.platform === 'win32' 
 export function benchTmp(): string {
   mkdirSync(BENCH_TMP, { recursive: true });
   return BENCH_TMP;
+}
+
+/**
+ * Isolated Codex: a fresh CODEX_HOME holding only the login and the Meko server, so the operator's Codex skills,
+ * plugins, memories and history never reach the agent (same reason as --bare for Claude Code).
+ */
+export function codexEnv(): NodeJS.ProcessEnv {
+  if (!ISOLATED) return process.env;
+  const home = join(benchTmp(), 'codex-home');
+  mkdirSync(home, { recursive: true });
+  copyFileSync(join(homedir(), '.codex', 'auth.json'), join(home, 'auth.json'));
+  writeFileSync(join(home, 'config.toml'), '[mcp_servers.meko]\nurl = "https://mcp.mekodata.ai/mcp"\nbearer_token_env_var = "MEKO_API_KEY"\ndefault_tools_approval_mode = "approve"\n');
+  return { ...process.env, CODEX_HOME: home };
+}
+
+/** Codex `exec --json` run: the command line both runners use (prompt over stdin; shell:true would split it on spaces). */
+export function codexArgs(mode: 'baseline' | 'meko'): string[] {
+  // On Windows, workspace-write is silently read-only unless the native sandbox runs unelevated (found 2026-12-11:
+  // every Codex patch came out empty). "elevated" waits for a UAC prompt, which a headless run never answers.
+  const args = ['exec', '--json', '--sandbox', 'workspace-write', '-c', 'approval_policy="never"'];
+  if (process.platform === 'win32') args.push('-c', 'windows.sandbox="unelevated"');
+  if (mode === 'baseline') args.push('-c', 'mcp_servers.meko.enabled=false');
+  return [...args, '-'];
+}
+
+/** Meko calls and failures in a Codex event stream (mcp tool-call items name the server and the tool). */
+export function codexMekoCalls(stdout: string): { tools: Record<string, number>; errors: number } {
+  const tools: Record<string, number> = {};
+  let errors = 0;
+  for (const line of stdout.split('\n')) {
+    if (!line.startsWith('{') || !line.includes('"meko"')) continue;
+    const e = JSON.parse(line) as { type?: string; item?: { type?: string; server?: string; tool?: string; status?: string; error?: unknown } };
+    const it = e.item;
+    if (e.type !== 'item.completed' || it?.type !== 'mcp_tool_call' || it.server !== 'meko' || !it.tool) continue;
+    tools[`mcp__meko__${it.tool}`] = (tools[`mcp__meko__${it.tool}`] ?? 0) + 1;
+    if (it.status === 'failed' || it.error) errors++;
+  }
+  return { tools, errors };
 }

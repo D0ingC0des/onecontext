@@ -41,7 +41,8 @@ Last updated: 2026-12-11 evening (PRs #18–#33). Next: Codex runs, then the Jan
   `pnpm bench --tasks T04` (taskapi, saves to the DB) and `pnpm realworld` then `pnpm import:realworld` (ofetch, valid runs only).
 - **Run guards:** a run is invalid if a skill loads, the operator's memory is mentioned, a file write is denied, or a Meko call fails.
 - **Bench traps:** clones live in `BENCH_TMP` (not `os.tmpdir()`, which gives an 8.3 path Claude Code will not write to); Meko answers
-  500 to `conversation_create` without `title`; Codex runs with a fresh `CODEX_HOME` (login + Meko only).
+  500 to `conversation_create` without `title`; Codex runs with a fresh `CODEX_HOME` (login + Meko only) and `windows.sandbox="unelevated"` (otherwise
+  workspace-write is read-only on Windows); an empty patch invalidates a run. `pnpm realworld --agent codex` runs Codex on ofetch.
 - **Full run:** scheduled for 2027-01-13/14, with 10 tasks × 2 modes × 2 agents.
 
 ## Open items

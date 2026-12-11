@@ -1,0 +1,66 @@
+diff --git a/src/utils.ts b/src/utils.ts
+index 3bc0dbf..01dc45e 100644
+--- a/src/utils.ts
++++ b/src/utils.ts
+@@ -115,9 +115,29 @@ export function resolveFetchOptions<
+     query,
+     params: query,
+     headers,
++    ...mergeHooks(defaults, input),
+   };
+ }
+ 
++function mergeHooks<R extends ResponseType, T>(
++  defaults: FetchOptions<R, T> | undefined,
++  input: FetchOptions<R, T> | undefined
++): Partial<FetchOptions<R, T>> {
++  const names = ["onRequest", "onRequestError", "onResponse", "onResponseError"] as const;
++  const merged: Partial<FetchOptions<R, T>> = {};
++  for (const name of names) {
++    const defaultHooks = defaults?.[name];
++    const inputHooks = input?.[name];
++    if (defaultHooks && inputHooks) {
++      (merged as any)[name] = [
++        ...(Array.isArray(defaultHooks) ? defaultHooks : [defaultHooks]),
++        ...(Array.isArray(inputHooks) ? inputHooks : [inputHooks]),
++      ];
++    }
++  }
++  return merged;
++}
++
+ function mergeHeaders(
+   input: HeadersInit | undefined,
+   defaults: HeadersInit | undefined,
+diff --git a/test/index.test.ts b/test/index.test.ts
+index 5ac20b0..43add4a 100644
+--- a/test/index.test.ts
++++ b/test/index.test.ts
+@@ -505,6 +505,27 @@ describe("ofetch", () => {
+     expect(onResponseError).toHaveBeenCalledTimes(2);
+   });
+ 
++  it("calls instance and request hooks", async () => {
++    const defaultOnRequest = vi.fn();
++    const requestOnRequest = vi.fn();
++    const defaultOnResponse = vi.fn();
++    const requestOnResponse = vi.fn();
++    const customFetch = $fetch.create({
++      onRequest: defaultOnRequest,
++      onResponse: defaultOnResponse,
++    });
++
++    await customFetch(getURL("/ok"), {
++      onRequest: requestOnRequest,
++      onResponse: requestOnResponse,
++    });
++
++    expect(defaultOnRequest).toHaveBeenCalledOnce();
++    expect(requestOnRequest).toHaveBeenCalledOnce();
++    expect(defaultOnResponse).toHaveBeenCalledOnce();
++    expect(requestOnResponse).toHaveBeenCalledOnce();
++  });
++
+   it("default fetch options", async () => {
+     await $fetch("https://jsonplaceholder.typicode.com/todos/1", {});
+     expect(fetch).toHaveBeenCalledOnce();

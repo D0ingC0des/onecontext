@@ -96,6 +96,9 @@ export function App({ initial }: { initial: Summary }): ReactElement {
   const meta = Object.fromEntries(data.byTask.map((t) => [t.task_id, { title: t.title, repo: t.repo }]));
   const tasks = taskDetails(measured.runs, meta);
   const rf = rulesFollowed(measured.runs);
+  // Other isolated agents/models, shown next to the headline so the figure is not read as the only one.
+  const others = [...new Set(data.runs.filter((r) => r.isolated && r.rules_checked && r.model !== PRIMARY_MODEL).map((r) => r.model ?? r.agent))]
+    .map((m) => ({ m, rf: rulesFollowed(data.runs.filter((r) => r.isolated && (r.model ?? r.agent) === m)) }));
   const pct = (x: { passed: number; checked: number }) => (x.checked ? Math.round((100 * x.passed) / x.checked) : null);
   const ruleRows = pairByRule(data.byRule);
   const rules = ruleRows.map((r) => ({ key: r.rule_id, label: `${r.rule_id} · ${RULE_NAMES[r.rule_id]}`, baseline: r.baseline, meko: r.meko }));
@@ -121,6 +124,7 @@ export function App({ initial }: { initial: Summary }): ReactElement {
           <span className="hero-num">{pct(rf.meko) === null ? '–' : `${pct(rf.meko)}%`}<span className="hero-num-label">of team rules followed</span></span>
           <span>with Meko on a real open-source repository, against {pct(rf.baseline) ?? '–'}% without it ({rf.meko.passed}/{rf.meko.checked} vs {rf.baseline.passed}/{rf.baseline.checked} hidden checks{measured.isolated ? `, ${PRIMARY_MODEL}, isolated runs` : ''}).
             Cost per task: {fmtUsd(cost.perRun.meko)} with Meko, {fmtUsd(cost.perRun.baseline)} without.
+            {others.length > 0 && <span className="muted"> Also measured: {others.map((o) => `${o.m} ${o.rf.meko.passed}/${o.rf.meko.checked} vs ${o.rf.baseline.passed}/${o.rf.baseline.checked}`).join(' · ')}.</span>}
             <span className="muted"> {pilot ? 'Pilot' : 'Measured'}: {tasks.length} task{tasks.length === 1 ? '' : 's'}, {h.runs} run{h.runs === 1 ? '' : 's'}.</span>
           </span>
         </div>
@@ -153,7 +157,7 @@ export function App({ initial }: { initial: Summary }): ReactElement {
 
       <section className="tiles" aria-label="Headline results">
         <Tile accent label="Team rules followed" value={pct(rf.meko) === null ? '–' : `${pct(rf.meko)}% vs ${pct(rf.baseline) ?? '–'}%`} note={`hidden rule checks passed with vs without Meko: ${rf.meko.passed}/${rf.meko.checked} vs ${rf.baseline.passed}/${rf.baseline.checked}`} />
-        <Tile label="Fresh tokens with Meko" value={h.tokenReductionPct === null ? '–' : `${h.tokenReductionPct >= 0 ? '−' : '+'}${Math.round(Math.abs(h.tokenReductionPct))}%`} note={`${fmtK(h.tokens.meko)} vs ${fmtK(h.tokens.baseline)} per task · ${tasks.length} task(s), ${h.runs} run(s)`} />
+        <Tile label="Fresh tokens per task" value={`${fmtK(h.tokens.meko)} vs ${fmtK(h.tokens.baseline)}`} note={`with vs without Meko${h.tokenReductionPct === null ? '' : ` (${h.tokenReductionPct >= 0 ? '−' : '+'}${Math.round(Math.abs(h.tokenReductionPct))}%)`} · ${tasks.length} task(s), ${h.runs} run(s)`} />
         <Tile label="Quality" value={qualityValue} note={`violations per run ${fmtDec(h.violations.meko)} vs ${fmtDec(h.violations.baseline)}; tests passing ${fmtInt(h.testsPassedPct.meko)}% vs ${fmtInt(h.testsPassedPct.baseline)}% (with vs without Meko)`} />
         <Tile label="Cost per task" value={cost.savedPerRunUsd === null ? '–' : cost.savedPerRunUsd >= 0 ? `${fmtUsd(cost.savedPerRunUsd)} saved` : `${fmtUsd(-cost.savedPerRunUsd)} more`} note={`${fmtUsd(cost.perRun.meko)} vs ${fmtUsd(cost.perRun.baseline)} per run (with vs without Meko)${cost.estimated ? ' · estimated at list price, see below' : ''}`} />
       </section>
@@ -195,7 +199,8 @@ export function App({ initial }: { initial: Summary }): ReactElement {
       </section>
 
       <section className="card">
-        <h2>What the savings are worth</h2>
+        <h2>What it costs</h2>
+        <p><strong>Memory costs more per task. What it buys is rules no agent can guess.</strong></p>
         <p className="muted">
           With Meko a run cost <strong>{fmtUsd(cost.perRun.meko)}</strong> against <strong>{fmtUsd(cost.perRun.baseline)}</strong> without it
           {cost.savedPct === null ? '.' : <>, <strong>{Math.round(Math.abs(cost.savedPct))}% {saves ? 'less' : 'more'}</strong>.</>}
@@ -230,7 +235,7 @@ export function App({ initial }: { initial: Summary }): ReactElement {
 
       <section className="card">
         <h2>Runs</h2>
-        <p className="muted">Every run is a real agent session in a fresh worktree. Isolated runs link to the exact change the agent made.</p>
+        <p className="muted">Every run is a real agent session in a fresh worktree. Isolated runs link to the exact change the agent made. Each agent reports tokens its own way (Codex counts cached input, Claude Code's fresh tokens here leave it out), so compare modes within an agent, not agents with each other.</p>
         <div className="table-wrap" tabIndex={0} aria-label="Runs table, scrolls sideways">
           <table>
             <thead><tr><th>Task</th><th>Agent</th><th className="hide-sm">Model</th><th>Mode</th><th className="num">Tokens</th><th className="num"><span className="hide-sm">Violations</span><abbr className="show-sm" title="Violations">Viol.</abbr></th><th>Tests</th><th>Isolated</th><th className="num hide-sm">Meko searches</th><th className="hide-sm">Finished (UTC)</th></tr></thead>

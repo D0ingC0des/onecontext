@@ -28,21 +28,33 @@ The project's own test suite passed in every run. Haiku's T2 with Meko left a ty
 
 T04's rules are close to what a careful agent does anyway, so both modes pass. Meko adds the search and the protocol turns.
 
-## Codex on T04 (isolated `CODEX_HOME`, 2 runs per mode)
+## Codex (isolated `CODEX_HOME`, native Windows sandbox unelevated)
 
-| Run | Without Meko | With Meko |
+| Task | Without Meko | With Meko |
 |---|---|---|
-| 1 | 0 violations, 55,918 tokens | 0 violations, 267,480 tokens (1 Meko search) |
-| 2 | 0 violations, 41,318 tokens | 0 violations, 156,298 tokens (1 Meko search) |
+| ofetch T1 (rules) | 1/2 | **2/2** (1 Meko search) |
+| ofetch T2 (rules) | 0/3 | **3/3** (1 Meko search), but its own suite and `tsc` failed |
+| T04 run 1 | 0 violations, tests fail | 0 violations, tests pass |
+| T04 run 2 | 0 violations, tests fail | 0 violations, tests fail |
 
-Same picture as Claude on T04: quality equal, more tokens with Meko. Codex runs on the ChatGPT subscription, so it reports no
-dollar cost, and its token count includes cached input. Each "with Meko" run called `conversation_create` and `context_search`
-without errors; the "without Meko" runs made no Meko call (checked in the session logs). Codex on ofetch is not run yet: the
-real-world runner drives Claude Code only.
+Same pattern as Claude on ofetch: **5/5 with Meko, 1/5 without**. Codex broke tests more often than Claude, in both modes.
+Codex runs on the ChatGPT subscription, reports no dollar cost, and counts cached input in its tokens, so its token figures are
+not comparable with Claude's.
+
+**An earlier set of 4 Codex runs was discarded:** on Windows, Codex's `workspace-write` sandbox is read-only unless the native
+sandbox runs `unelevated`. The agent found the right rule in Meko but could not write, and every patch was empty. Those runs are
+in `../../results/invalid-codex-readonly.jsonl` and an empty patch now invalidates any run.
+
+## T3 (boolean query values): discarded, to be re-run
+
+The first prompt said "serialized in a compact, URL-friendly way", which points to `1`/`0`. Every agent passed 2/2 in both modes
+(Sonnet, Haiku, Codex), so the task measured the prompt, not the memory. The prompt is now neutral and T3 runs again in January.
+The 6 runs are in `results/invalid-t3-prompt-leak.jsonl`.
 
 ## What this shows, and what it does not
 
-- **Meko's value is following rules the agent cannot guess**: 10/10 against 2/10 on ofetch, on both models.
+- **Meko's value is following rules the agent cannot guess**: on ofetch, 10/10 against 2/10 for Claude (Sonnet and Haiku) and
+  5/5 against 1/5 for Codex.
 - **It costs more per task, not less**: about 1.4× to 2.5× here. The protocol adds turns, and each Meko result is re-read from the
   prompt cache on every later turn. The dashboard therefore leads with rules followed, shows cost next to it, and counts fresh
   tokens (cache reads, billed at ~10%, are kept apart).
@@ -64,5 +76,5 @@ real-world runner drives Claude Code only.
    worked without Meko. Those runs are marked invalid (a failed Meko call now invalidates a run), and the protocol asks for the title.
 
 ## Next
-- Codex on ofetch (the real-world runner needs a Codex path).
+- T3 with the neutral prompt, on all three agents.
 - The January run: 10 tasks × 2 modes × 2 agents, repeated, with the same checks.

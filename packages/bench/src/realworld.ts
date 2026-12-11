@@ -10,8 +10,8 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { basename, join, resolve } from 'node:path';
-import { usageFromClaude, type Usage } from './score.js';
-import { assertCanRun, benchTmp, CLAUDE_EXE, claudeArgs, ISOLATED, parseStream, type Trace } from './claude-headless.js';
+import { usageFromClaude, usageFromCodex, type Usage } from './score.js';
+import { assertCanRun, benchTmp, CLAUDE_EXE, claudeArgs, codexArgs, codexEnv, codexMekoCalls, ISOLATED, parseStream, type Trace } from './claude-headless.js';
 // @ts-expect-error plain ESM module without types
 import { apply, plan } from '../../cli/src/init.mjs';
 
@@ -69,6 +69,21 @@ function runClaude(wt: string, mode: Mode, text: string): Usage & { trace: Trace
   }
 }
 
+/** Codex run with the same trace shape as Claude's: Meko calls and failures from the event stream, stream kept on disk. */
+function runCodex(wt: string, mode: Mode, text: string): Usage & { trace: Trace } {
+  const r = spawnSync('codex', codexArgs(mode), { cwd: wt, input: text, encoding: 'utf8', timeout: TIMEOUT_MS, maxBuffer: 64 << 20, shell: process.platform === 'win32', env: codexEnv() });
+  if (r.status !== 0) throw new Error(`codex exited ${r.status}: ${(r.stderr || r.stdout).slice(0, 400)}`);
+  mkdirSync(join(DIR, 'results', 'traces'), { recursive: true });
+  writeFileSync(join(DIR, 'results', 'traces', `${basename(wt)}.jsonl`), r.stdout);
+  const { tools, errors } = codexMekoCalls(r.stdout);
+  const contamination: string[] = [];
+  if (!ISOLATED) contamination.push('run without an isolated CODEX_HOME');
+  if (errors) contamination.push(`${errors} Meko calls failed (Meko was unavailable to the agent)`);
+  if (mode === 'meko' && !tools.mcp__meko__conversation_create && !tools.mcp__meko__context_search) contamination.push('no Meko call seen in the stream (check the trace)');
+  const trace: Trace = { final: {}, result: '', numTurns: null, isError: false, tools, mcpStatus: mode === 'meko' ? 'meko' : 'none', contamination, skillsAvailable: 0, slashCommandsAvailable: 0 };
+  return { ...usageFromCodex(r.stdout), trace };
+}
+
 function evaluate(wt: string, task: Task) {
   sh('git', ['add', '-A'], wt);
   const changed = sh('git', ['diff', '--cached', '--name-only'], wt).split('\n').filter(Boolean);
@@ -87,6 +102,7 @@ function evaluate(wt: string, task: Task) {
 const tasks = (JSON.parse(readFileSync(join(DIR, 'tasks.json'), 'utf8')) as Task[])
   .filter((t) => arg('tasks', 'all') === 'all' || arg('tasks', '').split(',').includes(t.id));
 const modes = arg('modes', 'baseline,meko').split(',') as Mode[];
+const AGENT = arg('agent', 'claude') as 'claude' | 'codex';
 /** sha256 of the hidden check, so the criterion cannot change between modes without a trace. */
 const checkHash = (taskId: string): string => createHash('sha256').update(readFileSync(join(DIR, 'checks', `${taskId}.check.test.ts`))).digest('hex').slice(0, 12);
 assertCanRun();
@@ -98,7 +114,7 @@ for (const [ti, task] of tasks.entries()) {
   // Alternate which mode goes first, so drift in time or machine load does not favour one side.
   const ordered = ti % 2 === 0 ? modes : [...modes].reverse();
   for (const mode of ordered) {
-    const runId = `${task.id}-claude-${mode}-${Date.now().toString(36)}`;
+    const runId = `${task.id}-${AGENT}-${mode}-${Date.now().toString(36)}`;
     console.log(`▶ ${runId}`);
     const started = new Date().toISOString();
     let wt = '';
@@ -106,11 +122,12 @@ for (const [ti, task] of tasks.entries()) {
       wt = prepare(runId, mode);
       const text = `${task.spec}\n\nWork in this repository. Do not commit. When done, reply with one sentence.`;
       const startedOrder = ordered.indexOf(mode) + 1;
-      const usage = runClaude(wt, mode, text);
+      const usage = AGENT === 'codex' ? runCodex(wt, mode, text) : runClaude(wt, mode, text);
       const ev = evaluate(wt, task);
+      if (!ev.patch.trim()) usage.trace.contamination.push('empty patch: the agent changed nothing (check write access)');
       writeFileSync(join(RESULTS, 'patches', `${runId}.patch`), ev.patch);
       const rec = {
-        run_id: runId, repo: REPO, commit: COMMIT, task_id: task.id, rules: task.rules, agent: 'claude', model: MODEL, mode,
+        run_id: runId, repo: REPO, commit: COMMIT, task_id: task.id, rules: task.rules, agent: AGENT, model: AGENT === 'codex' ? 'codex (default model)' : MODEL, mode,
         started_at: started, finished_at: new Date().toISOString(),
         input_tokens: usage.input_tokens, output_tokens: usage.output_tokens, total_tokens: usage.input_tokens + usage.output_tokens, cache_read_tokens: usage.cache_read_tokens ?? null,
         cost_usd: usage.cost_usd ?? null, files_changed: ev.changed.length,
@@ -121,7 +138,7 @@ for (const [ti, task] of tasks.entries()) {
         contamination: usage.trace.contamination, valid: usage.trace.contamination.length === 0,
         isolated: ISOLATED, prompt: text, check_sha256: checkHash(task.id), order_in_task: startedOrder,
         skills_available: usage.trace.skillsAvailable, slash_commands_available: usage.trace.slashCommandsAvailable,
-        token_source: 'Claude Code result event (usage + total_cost_usd)',
+        token_source: AGENT === 'codex' ? 'Codex turn.completed usage (input includes cached; no cost reported)' : 'Claude Code result event (usage + total_cost_usd)',
       };
       appendFileSync(join(RESULTS, 'runs.jsonl'), JSON.stringify(rec) + '\n');
       console.log(`  ${rec.valid ? 'VALID' : `INVALID (${rec.contamination.join('; ')})`} mcp=${rec.mcp_status} turns=${rec.num_turns} tools=${JSON.stringify(rec.tool_calls)}

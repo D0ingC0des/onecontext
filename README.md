@@ -105,8 +105,9 @@ Eight rules, each with an ADR and, where possible, an automatic check:
 npx --allow-git=all github:D0ingC0des/onecontext init --datapack <your-meko-datapack-id>
 ```
 
-It writes `CLAUDE.md` and `AGENTS.md` with the Meko protocol (agent ids from the folder name) and a `context/`
-skeleton for the standards. It never overwrites: an existing agent file gets the Meko section appended, and a
+It writes `CLAUDE.md` and `AGENTS.md` with the Meko protocol (agent ids from the folder name), a `context/`
+skeleton for the standards, and a `.mcp.json` that connects Claude Code to Meko with `${MEKO_API_KEY}` read from
+the environment, so no key is ever committed. It never overwrites: an existing agent file gets the Meko section appended, and a
 second run changes nothing. `--dry-run` shows the plan first. (`--allow-git=all` is needed because npm 12 refuses
 packages fetched from git by default; it goes away once the CLI is on the npm registry.) Then write the standards in `context/` and upload them:
 

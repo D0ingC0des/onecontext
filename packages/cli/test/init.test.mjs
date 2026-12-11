@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { apply, MARKER, plan, slug } from '../src/init.mjs';
+import { apply, MARKER, mcpJsonStep, plan, slug } from '../src/init.mjs';
 
 const fake = (files) => (p) => files[p] ?? null;
 const DP = 'dp-123';
@@ -16,7 +16,7 @@ test('slug makes a safe agent_id segment', () => {
 test('creates both agent files and a context skeleton in an empty repo', () => {
   const { name, steps } = plan({ cwd: '/r/my-api', datapackId: DP, read: fake({}) });
   assert.equal(name, 'my-api');
-  assert.deepEqual(steps.map((s) => s.action), ['create', 'create', 'create', 'create']);
+  assert.deepEqual(steps.map((s) => s.action), ['create', 'create', 'create', 'create', 'create']);
   const claude = steps.find((s) => s.path.endsWith('CLAUDE.md')).content;
   assert.match(claude, /`claude_code:my-api`/);
   assert.match(claude, /`dp-123`/);
@@ -46,4 +46,14 @@ test('apply writes to disk and a second run changes nothing', () => {
   assert.ok(first.includes(MARKER));
   const again = plan({ cwd: dir, datapackId: DP }).steps;
   assert.ok(again.every((s) => s.action === 'skip'));
+});
+
+test('.mcp.json: created with the key as a variable, merged into an existing file, skipped when present', () => {
+  const created = mcpJsonStep('/r/.mcp.json', null);
+  assert.equal(created.action, 'create');
+  assert.equal(JSON.parse(created.content).mcpServers.meko.headers.Authorization, 'Bearer ${MEKO_API_KEY}');
+  const merged = JSON.parse(mcpJsonStep('/r/.mcp.json', JSON.stringify({ mcpServers: { other: { type: 'stdio' } } })).content);
+  assert.deepEqual(Object.keys(merged.mcpServers), ['other', 'meko']);
+  assert.equal(mcpJsonStep('/r/.mcp.json', JSON.stringify({ mcpServers: { meko: {} } })).action, 'skip');
+  assert.equal(mcpJsonStep('/r/.mcp.json', '{ broken').action, 'skip');
 });

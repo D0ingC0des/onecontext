@@ -175,3 +175,6 @@ abbr.show-sm { text-decoration: none; }
 .task-side dd { margin: 2px 0 0; }
 .task-side-meko dt { color: var(--accent, inherit); }
 @media (max-width: 560px) { .task-sides { grid-template-columns: 1fr; } }
+.task-agent { padding: 6px 0; border-top: 1px dashed var(--border, #8884); }
+.task-agent:first-of-type { border-top: 0; }
+.task-agent-name { font-size: .8em; font-weight: 600; opacity: .8; margin-bottom: 2px; }

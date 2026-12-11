@@ -60,6 +60,15 @@ export function parseStream(stdout: string): Trace {
       if (c.type === 'text') texts.push(String(c.text));
     }
   }
+  // A Meko call that errored means the run did not test "with Meko" (seen 2026-12-11: HTTP 500 on conversation_create).
+  const mekoIds = new Set<string>();
+  let mekoErrors = 0;
+  for (const e of events) {
+    for (const c of e.message?.content ?? []) {
+      if (c.type === 'tool_use' && String(c.name).startsWith('mcp__meko__')) mekoIds.add(c.id);
+      if (c.type === 'tool_result' && c.is_error && mekoIds.has(c.tool_use_id)) mekoErrors++;
+    }
+  }
   const init = events.find((e) => e.type === 'system' && e.subtype === 'init');
   const final = [...events].reverse().find((e) => e.type === 'result');
   if (!final) throw new Error('no result event from claude');
@@ -69,6 +78,7 @@ export function parseStream(stdout: string): Trace {
   // A denied file write means the agent's change never landed (Bash outside the allowlist is denied on purpose, in both modes).
   const denials = (final.permission_denials ?? []).filter((d: { tool_name?: string }) => /^(Edit|Write|MultiEdit|NotebookEdit)$/.test(d.tool_name ?? '')).length;
   if (denials) contamination.push(`${denials} file writes denied (the agent's change did not land)`);
+  if (mekoErrors) contamination.push(`${mekoErrors} Meko calls failed (Meko was unavailable to the agent)`);
   if (tools.Skill) contamination.push(`Skill called ${tools.Skill}x`);
   if (ISOLATED && (init?.skills ?? []).length) contamination.push(`${(init?.skills ?? []).length} skills available despite isolation`);
   if (OPERATOR_MARKERS.test([...texts, result].join('\n'))) contamination.push('agent mentioned the operator memory');

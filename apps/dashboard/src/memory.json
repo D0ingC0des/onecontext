@@ -4,5 +4,23 @@
   "text": "ADR-001 (TaskAPI): API errors must always be returned as JSON { code, message } with the correct HTTP status; handlers never throw raw errors.",
   "created_at": "2026-12-09T15:19:14.573527Z",
   "state": "learning"
+ },
+ {
+  "agent": "claude_code:ofetch",
+  "text": "ADR-F01: FetchTimeoutError (extends FetchError, code \"TIMEOUT\") is now implemented in src/error.ts and chosen by createFetchError when the fetch error or its cause is a TimeoutError; it covers only the fetch phase, not timeouts that fire while the body is read.",
+  "created_at": "2026-12-11T15:46:13.139013Z",
+  "state": "learning"
+ },
+ {
+  "agent": "claude_code:ofetch",
+  "text": "ADR-F01: in ofetch, exceeding the `timeout` option throws FetchTimeoutError (subclass of FetchError, code \"TIMEOUT\"), also when it fires while the body is read; note that retries after a timeout reuse the already-aborted signal, so they never reach the server (not fixed; any fix must respect ADR-F02).",
+  "created_at": "2026-12-11T12:27:24.689418Z",
+  "state": "learning"
+ },
+ {
+  "agent": "claude_code:ofetch",
+  "text": "ADR-F02: in ofetch the idempotency check must take the method from options.method or, failing that, from the Request object (uppercased), otherwise a POST passed as new Request() is still retried.",
+  "created_at": "2026-12-11T12:24:12.491622Z",
+  "state": "learning"
  }
 ]

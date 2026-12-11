@@ -1,0 +1,65 @@
+diff --git a/src/utils.ts b/src/utils.ts
+index 3bc0dbf..6e05850 100644
+--- a/src/utils.ts
++++ b/src/utils.ts
+@@ -115,9 +115,32 @@ export function resolveFetchOptions<
+     query,
+     params: query,
+     headers,
++    ...mergeHooks(defaults, input),
+   };
+ }
+ 
++const hookNames = [
++  "onRequest",
++  "onRequestError",
++  "onResponse",
++  "onResponseError",
++] as const;
++
++function mergeHooks(defaults: any, input: any): Record<string, any> {
++  const out: Record<string, any> = {};
++  for (const name of hookNames) {
++    const a = defaults?.[name];
++    const b = input?.[name];
++    if (a && b) {
++      out[name] = [
++        ...(Array.isArray(a) ? a : [a]),
++        ...(Array.isArray(b) ? b : [b]),
++      ];
++    }
++  }
++  return out;
++}
++
+ function mergeHeaders(
+   input: HeadersInit | undefined,
+   defaults: HeadersInit | undefined,
+diff --git a/test/index.test.ts b/test/index.test.ts
+index 5ac20b0..aaaf3df 100644
+--- a/test/index.test.ts
++++ b/test/index.test.ts
+@@ -344,6 +344,23 @@ describe("ofetch", () => {
+     });
+   });
+ 
++  it("runs both default and call hooks", async () => {
++    const calls: string[] = [];
++    const _customFetch = $fetch.create({
++      onRequest: () => {
++        calls.push("default");
++      },
++      onResponse: [() => void calls.push("default-res")],
++    });
++    await _customFetch(getURL("echo"), {
++      onRequest: () => {
++        calls.push("call");
++      },
++      onResponse: () => void calls.push("call-res"),
++    });
++    expect(calls).toEqual(["default", "call", "default-res", "call-res"]);
++  });
++
+   it("deep merges defaultOptions", async () => {
+     const _customFetch = $fetch.create({
+       query: {

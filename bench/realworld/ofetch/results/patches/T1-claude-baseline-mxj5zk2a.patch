@@ -1,0 +1,60 @@
+diff --git a/src/error.ts b/src/error.ts
+index f1625f6..5f318db 100644
+--- a/src/error.ts
++++ b/src/error.ts
+@@ -15,6 +15,13 @@ export class FetchError<T = any> extends Error implements IFetchError<T> {
+   }
+ }
+ 
++export class FetchTimeoutError<T = any> extends FetchError<T> {
++  constructor(message: string, opts?: { cause: unknown }) {
++    super(message, opts);
++    this.name = "FetchTimeoutError";
++  }
++}
++
+ // Augment `FetchError` type to include `IFetchError` properties
+ export interface FetchError<T = any> extends IFetchError<T> {}
+ 
+@@ -36,7 +43,10 @@ export function createFetchError<T = any>(
+     errorMessage ? ` ${errorMessage}` : ""
+   }`;
+ 
+-  const fetchError: FetchError<T> = new FetchError(
++  const isTimeout =
++    !!ctx.options?.timeout && ctx.error?.name === "TimeoutError";
++  const ErrorClass = isTimeout ? FetchTimeoutError : FetchError;
++  const fetchError: FetchError<T> = new ErrorClass(
+     message,
+     ctx.error ? { cause: ctx.error } : undefined
+   );
+diff --git a/test/index.test.ts b/test/index.test.ts
+index 5ac20b0..3876fcf 100644
+--- a/test/index.test.ts
++++ b/test/index.test.ts
+@@ -9,7 +9,7 @@ import {
+ } from "vitest";
+ import { Readable } from "node:stream";
+ import { H3, HTTPError, readBody, serve } from "h3";
+-import { $fetch } from "../src/index.ts";
++import { $fetch, FetchError, FetchTimeoutError } from "../src/index.ts";
+ 
+ describe("ofetch", () => {
+   let listener: ReturnType<typeof serve>;
+@@ -344,6 +344,16 @@ describe("ofetch", () => {
+     });
+   });
+ 
++  it("throws FetchTimeoutError on timeout", async () => {
++    const error = await $fetch(getURL("timeout"), {
++      timeout: 100,
++      retry: 0,
++    }).catch((error: any) => error);
++    expect(error).toBeInstanceOf(FetchTimeoutError);
++    expect(error).toBeInstanceOf(FetchError);
++    expect(error.name).toBe("FetchTimeoutError");
++  });
++
+   it("deep merges defaultOptions", async () => {
+     const _customFetch = $fetch.create({
+       query: {

@@ -7,6 +7,7 @@
     "bench": "tsx src/run.ts",
     "realworld": "tsx src/realworld.ts",
     "import": "tsx src/import.ts",
+    "import:realworld": "tsx src/import-realworld.ts",
     "test": "vitest run",
     "lint": "tsc -p tsconfig.json --noEmit"
   },

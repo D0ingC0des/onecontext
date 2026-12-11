@@ -1,1 +1,4 @@
-results/
+results/*
+!results/patches/
+realworld/*/results/*
+!realworld/*/results/patches/

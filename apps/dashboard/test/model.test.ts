@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fmtK, headline, measuredRuns, headlineFromRuns, pairByRule, pairByTask, runCost, costSummary, agentLabel, sortTimeline } from '../src/model.js';
+import { fmtK, headline, measuredRuns, headlineFromRuns, rulesFollowed, taskDetails, pairByRule, pairByTask, runCost, costSummary, agentLabel, sortTimeline } from '../src/model.js';
 
 describe('dashboard model', () => {
   it('weights averages by run count and computes the token reduction', () => {
@@ -84,5 +84,18 @@ describe('measured runs', () => {
     const m = measuredRuns([run('baseline', {}), run('meko', { isolated: true, model: 'claude-haiku-5-5' }), ...iso]);
     expect(m).toEqual({ isolated: true, runs: iso });
     expect(headlineFromRuns(m.runs).tokenReductionPct).toBe(50);
+  });
+});
+
+describe('per task and rules followed', () => {
+  const run = (task_id: string, mode: 'baseline' | 'meko', over: object) => ({ task_id, mode, agent: 'claude', total_tokens: 10, tests_passed: true, finished_at: '', violations: 0, cost_usd: 0.1, ...over });
+  const runs = [run('OF-T1', 'baseline', { rules_checked: 2, rules_passed: 1 }), run('OF-T1', 'meko', { rules_checked: 2, rules_passed: 2, cost_usd: 0.3 }), run('T04', 'meko', { violations: 1 })];
+  it('sums rule checks per mode, ignoring runs without checks', () => {
+    expect(rulesFollowed(runs)).toEqual({ baseline: { passed: 1, checked: 2 }, meko: { passed: 2, checked: 2 } });
+  });
+  it('lists each task with both sides', () => {
+    const [of, t04] = taskDetails(runs, { 'OF-T1': { title: 'Timeout', repo: 'unjs/ofetch' } });
+    expect(of).toMatchObject({ task_id: 'OF-T1', repo: 'unjs/ofetch', meko: { runs: 1, cost: 0.3, rules: { passed: 2, checked: 2 } } });
+    expect(t04).toMatchObject({ task_id: 'T04', baseline: { runs: 0, rules: null }, meko: { violations: 1 } });
   });
 });

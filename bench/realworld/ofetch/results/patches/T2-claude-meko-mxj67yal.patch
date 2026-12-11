@@ -1,0 +1,65 @@
+diff --git a/src/utils.ts b/src/utils.ts
+index 3bc0dbf..0eae9d5 100644
+--- a/src/utils.ts
++++ b/src/utils.ts
+@@ -109,13 +109,32 @@ export function resolveFetchOptions<
+     };
+   }
+ 
+-  return {
++  const resolved: any = {
+     ...defaults,
+     ...input,
+     query,
+     params: query,
+     headers,
+   };
++
++  // Hooks from both call and instance run: call hooks first, then defaults
++  for (const key of [
++    "onRequest",
++    "onRequestError",
++    "onResponse",
++    "onResponseError",
++  ] as const) {
++    const a = input?.[key];
++    const b = defaults?.[key];
++    if (a && b) {
++      resolved[key] = [
++        ...(Array.isArray(a) ? a : [a]),
++        ...(Array.isArray(b) ? b : [b]),
++      ];
++    }
++  }
++
++  return resolved;
+ }
+ 
+ function mergeHeaders(
+diff --git a/test/index.test.ts b/test/index.test.ts
+index 5ac20b0..1c0bd60 100644
+--- a/test/index.test.ts
++++ b/test/index.test.ts
+@@ -524,4 +524,22 @@ describe("ofetch", () => {
+       timeout: 10_000,
+     });
+   });
++
++  it("runs both instance and call hooks, call hooks first", async () => {
++    const calls: string[] = [];
++    const api = $fetch.create({
++      onRequest: () => void calls.push("default-req"),
++      onResponse: () => void calls.push("default-res"),
++    });
++    await api(getURL("ok"), {
++      onRequest: () => void calls.push("call-req"),
++      onResponse: () => void calls.push("call-res"),
++    });
++    expect(calls).toEqual([
++      "call-req",
++      "default-req",
++      "call-res",
++      "default-res",
++    ]);
++  });
+ });

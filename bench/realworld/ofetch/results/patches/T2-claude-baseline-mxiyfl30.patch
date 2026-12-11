@@ -1,0 +1,151 @@
+diff --git a/README.md b/README.md
+index bf99be5..bac611c 100644
+--- a/README.md
++++ b/README.md
+@@ -114,7 +114,18 @@ await ofetch("/url", { ignoreResponseError: true });
+ 
+ You can specify the amount of retry and delay between them using `retry` and `retryDelay` options and also pass a custom array of codes using `retryStatusCodes` option.
+ 
+-The default for `retry` is `1` retry, except for `POST`, `PUT`, `PATCH`, and `DELETE` methods where `ofetch` does not retry by default to avoid introducing side effects. If you set a custom value for `retry` it will **always retry** for all requests.
++The default for `retry` is `1` retry, except for `POST`, `PUT`, `PATCH`, and `DELETE` methods where `ofetch` does not retry by default to avoid introducing side effects. A custom value for `retry` also applies to `PUT` and `DELETE`, which are idempotent.
++
++`POST`, `PATCH`, and other non-idempotent requests are **never retried** (even with a custom `retry` value), because the server may have already applied them. To retry one, send an `Idempotency-Key` header that your server uses to deduplicate requests. The key must stay the same across attempts, so don't regenerate it in `onRequest`.
++
++```ts
++await ofetch("/payments", {
++  method: "POST",
++  body: { amount: 10 },
++  headers: { "Idempotency-Key": crypto.randomUUID() },
++  retry: 3,
++});
++```
+ 
+ The default for `retryDelay` is `0` ms.
+ 
+diff --git a/src/fetch.ts b/src/fetch.ts
+index 10c9158..446a1df 100644
+--- a/src/fetch.ts
++++ b/src/fetch.ts
+@@ -30,6 +30,16 @@ const retryStatusCodes = new Set([
+   504, // Gateway Timeout
+ ]);
+ 
++// https://developer.mozilla.org/en-US/docs/Glossary/Idempotent
++const idempotentMethods = new Set([
++  "GET",
++  "HEAD",
++  "OPTIONS",
++  "TRACE",
++  "PUT",
++  "DELETE",
++]);
++
+ // https://developer.mozilla.org/en-US/docs/Web/API/Response/body
+ const nullBodyResponses = new Set([101, 204, 205, 304]);
+ 
+@@ -46,12 +56,24 @@ export function createFetch(globalOptions: CreateFetchOptions = {}): $Fetch {
+         !context.options.timeout) ||
+       false;
+     // Retry
+-    if (context.options.retry !== false && !isAbort) {
++    // The method may come from a `Request` object instead of the options
++    const method = (
++      context.options.method ||
++      (context.request as Request).method ||
++      "GET"
++    ).toUpperCase();
++    // Repeating a non-idempotent request can apply it more than once, unless
++    // the server can deduplicate it using an idempotency key.
++    const isRetrySafe =
++      idempotentMethods.has(method) ||
++      Boolean(context.options.headers.get("idempotency-key"));
++
++    if (context.options.retry !== false && !isAbort && isRetrySafe) {
+       let retries;
+       if (typeof context.options.retry === "number") {
+         retries = context.options.retry;
+       } else {
+-        retries = isPayloadMethod(context.options.method) ? 0 : 1;
++        retries = isPayloadMethod(method) ? 0 : 1;
+       }
+ 
+       const responseCode = (context.response && context.response.status) || 500;
+diff --git a/src/types.ts b/src/types.ts
+index 66a84fa..2e7b82c 100644
+--- a/src/types.ts
++++ b/src/types.ts
+@@ -61,6 +61,12 @@ export interface FetchOptions<R extends ResponseType = ResponseType, T = any>
+   /** timeout in milliseconds */
+   timeout?: number;
+ 
++  /**
++   * Number of retries.
++   *
++   * Non-idempotent requests (such as `POST` and `PATCH`) are only retried when
++   * they have an `Idempotency-Key` header.
++   */
+   retry?: number | false;
+ 
+   /** Delay between retries in milliseconds. */
+diff --git a/test/index.test.ts b/test/index.test.ts
+index 5ac20b0..60727a6 100644
+--- a/test/index.test.ts
++++ b/test/index.test.ts
+@@ -295,6 +295,57 @@ describe("ofetch", () => {
+     expect(race).to.equal("fast");
+   });
+ 
++  it.each(["POST", "post", "PATCH"])(
++    "does not retry %s without an idempotency key",
++    async (method) => {
++      await expect(
++        $fetch(getURL("408"), { method, retry: 3 })
++      ).rejects.toThrow("408");
++      expect(fetch).toHaveBeenCalledOnce();
++    }
++  );
++
++  it("does not retry a POST Request object", async () => {
++    for (const retry of [undefined, 3]) {
++      fetch.mockClear();
++      await expect(
++        $fetch(new Request(getURL("408"), { method: "POST" }), { retry })
++      ).rejects.toThrow("408");
++      expect(fetch).toHaveBeenCalledOnce();
++    }
++  });
++
++  it("does not retry POST on network errors", async () => {
++    fetch.mockRejectedValueOnce(new TypeError("fetch failed"));
++    await expect(
++      $fetch(getURL("ok"), { method: "POST", retry: 3 })
++    ).rejects.toThrow("fetch failed");
++    expect(fetch).toHaveBeenCalledOnce();
++  });
++
++  it("retries POST with the same idempotency key", async () => {
++    await expect(
++      $fetch(getURL("408"), {
++        method: "POST",
++        headers: { "Idempotency-Key": "abc" },
++        retry: 3,
++      })
++    ).rejects.toThrow("408");
++    expect(fetch).toHaveBeenCalledTimes(4);
++    for (const [, options] of fetch.mock.calls) {
++      expect(new Headers(options!.headers).get("idempotency-key")).to.equal(
++        "abc"
++      );
++    }
++  });
++
++  it.each(["GET", "PUT", "DELETE"])("retries %s", async (method) => {
++    await expect($fetch(getURL("408"), { method, retry: 3 })).rejects.toThrow(
++      "408"
++    );
++    expect(fetch).toHaveBeenCalledTimes(4);
++  });
++
+   it("abort with retry", async () => {
+     const controller = new AbortController();
+     async function abortHandle() {

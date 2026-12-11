@@ -1,0 +1,243 @@
+diff --git a/src/fetch.ts b/src/fetch.ts
+index 10c9158..dd81e3f 100644
+--- a/src/fetch.ts
++++ b/src/fetch.ts
+@@ -7,9 +7,11 @@ import {
+   detectResponseType,
+   resolveFetchOptions,
+   callHooks,
++  mergeHooks,
+ } from "./utils.ts";
+ import type {
+   CreateFetchOptions,
++  FetchHook,
+   FetchResponse,
+   ResponseType,
+   FetchContext,
+@@ -33,6 +35,13 @@ const retryStatusCodes = new Set([
+ // https://developer.mozilla.org/en-US/docs/Web/API/Response/body
+ const nullBodyResponses = new Set([101, 204, 205, 304]);
+ 
++const hookKeys = [
++  "onRequest",
++  "onRequestError",
++  "onResponse",
++  "onResponseError",
++] as const;
++
+ export function createFetch(globalOptions: CreateFetchOptions = {}): $Fetch {
+   const { fetch = globalThis.fetch } = globalOptions;
+ 
+@@ -69,10 +78,14 @@ export function createFetch(globalOptions: CreateFetchOptions = {}): $Fetch {
+           await new Promise((resolve) => setTimeout(resolve, retryDelay));
+         }
+         // Timeout
+-        return $fetchRaw(context.request, {
+-          ...context.options,
+-          retry: retries - 1,
+-        });
++        return fetchRaw(
++          context.request,
++          {
++            ...context.options,
++            retry: retries - 1,
++          },
++          true
++        );
+       }
+     }
+ 
+@@ -86,10 +99,13 @@ export function createFetch(globalOptions: CreateFetchOptions = {}): $Fetch {
+     throw error;
+   }
+ 
+-  const $fetchRaw: $Fetch["raw"] = async function $fetchRaw<
+-    T = any,
+-    R extends ResponseType = "json",
+-  >(_request: FetchRequest, _options: FetchOptions<R> = {}) {
++  // `isRetry` marks re-entry with options that were already resolved, so the
++  // instance hooks are already part of them and must not be merged twice.
++  async function fetchRaw<T = any, R extends ResponseType = "json">(
++    _request: FetchRequest,
++    _options: FetchOptions<R> = {},
++    isRetry = false
++  ) {
+     const context: FetchContext = {
+       request: _request,
+       options: resolveFetchOptions<R, T>(
+@@ -102,6 +118,22 @@ export function createFetch(globalOptions: CreateFetchOptions = {}): $Fetch {
+       error: undefined,
+     };
+ 
++    // Call hooks and instance (create()) hooks both run: call first, instance last.
++    if (!isRetry) {
++      for (const key of hookKeys) {
++        const hooks = mergeHooks<FetchHook<any>>(
++          _options[key] as FetchHook<any> | FetchHook<any>[] | undefined,
++          globalOptions.defaults?.[key] as
++            | FetchHook<any>
++            | FetchHook<any>[]
++            | undefined
++        );
++        if (hooks) {
++          (context.options as Record<string, unknown>)[key] = hooks;
++        }
++      }
++    }
++
+     // Uppercase method name
+     if (context.options.method) {
+       context.options.method = context.options.method.toUpperCase();
+@@ -254,9 +286,12 @@ export function createFetch(globalOptions: CreateFetchOptions = {}): $Fetch {
+     }
+ 
+     return context.response;
+-  };
++  }
++
++  const $fetchRaw: $Fetch["raw"] = (request, options) =>
++    fetchRaw(request, options);
+ 
+-  const $fetch = async function $fetch(request, options) {
++  const $fetch =async function $fetch(request, options) {
+     const r = await $fetchRaw(request, options);
+     return r._data;
+   } as $Fetch;
+diff --git a/src/utils.ts b/src/utils.ts
+index 3bc0dbf..ebf22af 100644
+--- a/src/utils.ts
++++ b/src/utils.ts
+@@ -137,6 +137,26 @@ function mergeHeaders(
+   return headers;
+ }
+ 
++/**
++ * Combines call-level and instance-level hooks so both run: call hooks first,
++ * instance hooks last (ADR-F05).
++ */
++export function mergeHooks<H>(
++  callHooks: H | H[] | undefined,
++  instanceHooks: H | H[] | undefined
++): H | H[] | undefined {
++  if (!callHooks) {
++    return instanceHooks;
++  }
++  if (!instanceHooks) {
++    return callHooks;
++  }
++  return [
++    ...(Array.isArray(callHooks) ? callHooks : [callHooks]),
++    ...(Array.isArray(instanceHooks) ? instanceHooks : [instanceHooks]),
++  ];
++}
++
+ export async function callHooks<C extends FetchContext = FetchContext>(
+   context: C,
+   hooks: FetchHook<C> | FetchHook<C>[] | undefined
+diff --git a/test/index.test.ts b/test/index.test.ts
+index 5ac20b0..9a1053a 100644
+--- a/test/index.test.ts
++++ b/test/index.test.ts
+@@ -505,6 +505,102 @@ describe("ofetch", () => {
+     expect(onResponseError).toHaveBeenCalledTimes(2);
+   });
+ 
++  describe("instance hooks with call hooks", () => {
++    const order: string[] = [];
++    const hook = (label: string) => () => {
++      order.push(label);
++    };
++    beforeEach(() => {
++      order.length = 0;
++    });
++
++    it("runs instance (create) hooks and call hooks, call first", async () => {
++      const instance = $fetch.create({
++        onRequest: hook("instance:onRequest"),
++        onResponse: hook("instance:onResponse"),
++        onResponseError: hook("instance:onResponseError"),
++      });
++
++      await instance(getURL("/ok"), {
++        onRequest: hook("call:onRequest"),
++        onResponse: hook("call:onResponse"),
++        onResponseError: hook("call:onResponseError"),
++      });
++      expect(order).toEqual([
++        "call:onRequest",
++        "instance:onRequest",
++        "call:onResponse",
++        "instance:onResponse",
++      ]);
++
++      order.length = 0;
++      await instance(getURL("/403"), {
++        onRequest: hook("call:onRequest"),
++        onResponse: hook("call:onResponse"),
++        onResponseError: hook("call:onResponseError"),
++      }).catch((error: unknown) => error);
++      expect(order).toEqual([
++        "call:onRequest",
++        "instance:onRequest",
++        "call:onResponse",
++        "instance:onResponse",
++        "call:onResponseError",
++        "instance:onResponseError",
++      ]);
++    });
++
++    it("runs instance hooks alone when the call passes none", async () => {
++      const instance = $fetch.create({
++        onRequest: hook("instance:onRequest"),
++      });
++      await instance(getURL("/ok"));
++      expect(order).toEqual(["instance:onRequest"]);
++    });
++
++    it("runs both sets of onRequestError hooks", async () => {
++      const instance = $fetch.create(
++        { onRequestError: hook("instance:onRequestError") },
++        {
++          fetch: (() => {
++            throw new TypeError("network down");
++          }) as unknown as typeof fetch,
++        }
++      );
++      await expect(
++        instance(getURL("/ok"), {
++          retry: false,
++          onRequestError: hook("call:onRequestError"),
++        })
++      ).rejects.toThrow();
++      expect(order).toEqual(["call:onRequestError", "instance:onRequestError"]);
++    });
++
++    it("runs each set once per attempt when retrying", async () => {
++      let attempt = 0;
++      const instance = $fetch.create(
++        { onRequest: hook("instance:onRequest") },
++        {
++          fetch: (async () => {
++            attempt++;
++            return new Response("oops", {
++              status: attempt === 1 ? 500 : 200,
++            });
++          }) as unknown as typeof fetch,
++        }
++      );
++      await instance("https://example.invalid/retry", {
++        onRequest: hook("call:onRequest"),
++      });
++      expect(attempt).toBe(2);
++      expect(order).toEqual([
++        "call:onRequest",
++        "instance:onRequest",
++        "call:onRequest",
++        "instance:onRequest",
++      ]);
++    });
++  });
++
+   it("default fetch options", async () => {
+     await $fetch("https://jsonplaceholder.typicode.com/todos/1", {});
+     expect(fetch).toHaveBeenCalledOnce();

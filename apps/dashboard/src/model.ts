@@ -2,13 +2,15 @@
 export type Mode = 'baseline' | 'meko';
 
 export interface ModeRow { mode: Mode; agent: string; runs: number; avg_tokens: number; avg_violations: number; pct_tests_passed: number }
-export interface TaskRow { task_id: string; title: string; mode: Mode; avg_tokens: number; runs: number }
+export interface TaskRow { task_id: string; title: string; repo?: string | null; mode: Mode; avg_tokens: number; runs: number }
 export interface RuleRow { rule_id: string; mode: Mode; violations: number }
 export interface RunRow { task_id: string; mode: Mode; agent: string; input_tokens?: number; output_tokens?: number; cost_usd?: number | string | null; total_tokens: number; tests_passed: boolean; finished_at: string; violations: number;
   /** Traceability, null on runs recorded before isolation (the T04 pilot). */
   isolated?: boolean | null; meko_searches?: number | null; patch_path?: string | null;
   /** Null on runs recorded before 2026-12-11. cache_read_tokens null means total_tokens still includes cache reads. */
-  model?: string | null; cache_read_tokens?: number | null }
+  model?: string | null; cache_read_tokens?: number | null;
+  /** Hidden team-rule checks on real-world tasks; null on taskapi tasks (scored by lint). */
+  rules_checked?: number | null; rules_passed?: number | null }
 export interface Summary { byMode: ModeRow[]; byTask: TaskRow[]; byRule: RuleRow[]; runs: RunRow[] }
 
 export interface Headline {
@@ -73,6 +75,35 @@ export function tasksFromRuns(runs: RunRow[], titles: Record<string, string>): {
     return rs.length ? rs.reduce((a, r) => a + r.total_tokens, 0) / rs.length : null;
   };
   return ids.map((id) => ({ task_id: id, title: titles[id] ?? id, baseline: avg(id, 'baseline'), meko: avg(id, 'meko') }));
+}
+
+/** Team-rule checks passed, per mode, over the runs that carry them. */
+export function rulesFollowed(runs: RunRow[]): Record<Mode, { passed: number; checked: number }> {
+  const sum = (mode: Mode) => runs.filter((r) => r.mode === mode && r.rules_checked).reduce((a, r) => ({ passed: a.passed + (r.rules_passed ?? 0), checked: a.checked + (r.rules_checked ?? 0) }), { passed: 0, checked: 0 });
+  return { baseline: sum('baseline'), meko: sum('meko') };
+}
+
+export interface TaskSide { runs: number; cost: number | null; tokens: number | null; rules: { passed: number; checked: number } | null; violations: number }
+export interface TaskDetail { task_id: string; title: string; repo: string; baseline: TaskSide; meko: TaskSide }
+
+/** One entry per task, both modes side by side: what the list on the page shows. */
+export function taskDetails(runs: RunRow[], meta: Record<string, { title: string; repo?: string | null }>): TaskDetail[] {
+  const side = (rs: RunRow[]): TaskSide => {
+    const costs = rs.map(runCost).filter((c): c is RunCost => c !== null);
+    const checked = rs.reduce((a, r) => a + (r.rules_checked ?? 0), 0);
+    return {
+      runs: rs.length,
+      cost: costs.length ? costs.reduce((a, c) => a + c.usd, 0) / costs.length : null,
+      tokens: rs.length ? rs.reduce((a, r) => a + r.total_tokens, 0) / rs.length : null,
+      rules: checked ? { passed: rs.reduce((a, r) => a + (r.rules_passed ?? 0), 0), checked } : null,
+      violations: rs.reduce((a, r) => a + r.violations, 0),
+    };
+  };
+  return [...new Set(runs.map((r) => r.task_id))].sort().map((id) => ({
+    task_id: id, title: meta[id]?.title ?? id, repo: meta[id]?.repo ?? '',
+    baseline: side(runs.filter((r) => r.task_id === id && r.mode === 'baseline')),
+    meko: side(runs.filter((r) => r.task_id === id && r.mode === 'meko')),
+  }));
 }
 
 /** One row per task with both modes side by side, in task order. */

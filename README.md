@@ -102,15 +102,16 @@ Eight rules, each with an ADR and, where possible, an automatic check:
 ## Use it in your repository
 
 ```bash
-npx github:D0ingC0des/onecontext init --datapack <your-meko-datapack-id>
+npx --allow-git=all github:D0ingC0des/onecontext init --datapack <your-meko-datapack-id>
 ```
 
 It writes `CLAUDE.md` and `AGENTS.md` with the Meko protocol (agent ids from the folder name) and a `context/`
 skeleton for the standards. It never overwrites: an existing agent file gets the Meko section appended, and a
-second run changes nothing. `--dry-run` shows the plan first. Then write the standards in `context/` and upload them:
+second run changes nothing. `--dry-run` shows the plan first. (`--allow-git=all` is needed because npm 12 refuses
+packages fetched from git by default; it goes away once the CLI is on the npm registry.) Then write the standards in `context/` and upload them:
 
 ```bash
-MEKO_API_KEY=... MEKO_DATAPACK_ID=... npx github:D0ingC0des/onecontext upload
+MEKO_API_KEY=... MEKO_DATAPACK_ID=... npx --allow-git=all github:D0ingC0des/onecontext upload
 ```
 
 ## Setup (this repository)

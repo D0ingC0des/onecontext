@@ -4,7 +4,9 @@ export type Mode = 'baseline' | 'meko';
 export interface ModeRow { mode: Mode; agent: string; runs: number; avg_tokens: number; avg_violations: number; pct_tests_passed: number }
 export interface TaskRow { task_id: string; title: string; mode: Mode; avg_tokens: number; runs: number }
 export interface RuleRow { rule_id: string; mode: Mode; violations: number }
-export interface RunRow { task_id: string; mode: Mode; agent: string; input_tokens?: number; output_tokens?: number; cost_usd?: number | string | null; total_tokens: number; tests_passed: boolean; finished_at: string; violations: number }
+export interface RunRow { task_id: string; mode: Mode; agent: string; input_tokens?: number; output_tokens?: number; cost_usd?: number | string | null; total_tokens: number; tests_passed: boolean; finished_at: string; violations: number;
+  /** Traceability, null on runs recorded before isolation (the T04 pilot). */
+  isolated?: boolean | null; meko_searches?: number | null; patch_path?: string | null }
 export interface Summary { byMode: ModeRow[]; byTask: TaskRow[]; byRule: RuleRow[]; runs: RunRow[] }
 
 export interface Headline {

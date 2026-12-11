@@ -2,7 +2,12 @@
   "name": "onecontext",
   "private": true,
   "packageManager": "pnpm@12.18.0",
-  "engines": { "node": ">=20.18.1" },
+  "engines": {
+    "node": ">=20.18.1"
+  },
+  "bin": {
+    "onecontext": "packages/cli/bin/onecontext.mjs"
+  },
   "scripts": {
     "lint": "pnpm -r lint",
     "test": "pnpm -r test",

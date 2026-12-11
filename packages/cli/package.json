@@ -1,0 +1,11 @@
+{
+  "name": "@onecontext/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": { "onecontext": "bin/onecontext.mjs" },
+  "scripts": {
+    "test": "node --test test/init.test.mjs",
+    "lint": "node --check bin/onecontext.mjs && node --check src/init.mjs"
+  }
+}

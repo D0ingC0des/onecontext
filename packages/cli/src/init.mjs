@@ -1,0 +1,98 @@
+// `onecontext init`: wires a repository to one shared Meko datapack.
+// Pure planning (plan) is separate from writing (apply) so it can be tested without touching disk.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
+
+export const MARKER = '## Team memory (Meko)';
+
+/** Agent files and the agent_id prefix each one announces. AGENTS.md is read by Codex and other agents. */
+export const AGENT_FILES = [
+  { file: 'CLAUDE.md', title: 'Claude Code', prefix: 'claude_code' },
+  { file: 'AGENTS.md', title: 'Codex and other agents', prefix: 'codex' },
+];
+
+/** Lowercase kebab slug, safe for an agent_id. */
+export function slug(name) {
+  return name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project';
+}
+
+export function protocolSection({ datapackId, agentId }) {
+  return `${MARKER}
+
+This project's coding standards, architecture decisions and learnings live in ONE shared Meko datapack, used by
+every coding agent on the team. Do not copy rules into this file; read them from Meko.
+
+- Datapack id: \`${datapackId}\`
+- Your agent_id: \`${agentId}\`
+
+### Protocol
+1. **Start:** \`conversation_create\` (agent_id above, datapack id above). Reuse its id for every call.
+2. **Before writing code:** \`context_search\` with the task in one sentence. Follow every rule and ADR it returns.
+3. **When you make an architecture decision:** \`memory_add\` one sentence, starting with the rule or ADR id if
+   there is one. Add the ADR file in \`context/adr/\` too.
+4. **When a human corrects you:** \`memory_add\` the correction, so no other agent repeats the mistake.
+5. **Before finishing:** run the project's lint and tests; then \`track_token_usage\` for this conversation.
+`;
+}
+
+const STYLE_GUIDE = `# Style guide
+
+The single source of the team's coding standards. Give each rule an id, a one-line statement and the ADR behind it.
+This folder is uploaded to the Meko knowledge base; agent files only point here.
+
+| Id | Rule | ADR |
+|---|---|---|
+| R01 | _Example: API errors are always \`{ code, message }\`_ | ADR-001 |
+`;
+
+const ADR_TEMPLATE = `# ADR-001: <decision title> (R01)
+
+## Context
+What problem forced a decision.
+
+## Decision
+What the team does, in one or two sentences.
+
+## Consequences
+What becomes easier, what becomes harder, how it is checked (lint rule, test, review).
+`;
+
+/**
+ * Decides what to write. Never overwrites: an existing agent file without the Meko section gets it appended,
+ * one that already has it is left alone, and an existing context/ folder is kept as is.
+ */
+export function plan({ cwd, datapackId, project, read = (p) => (existsSync(p) ? readFileSync(p, 'utf8') : null) }) {
+  const name = slug(project ?? basename(cwd));
+  const steps = [];
+  for (const a of AGENT_FILES) {
+    const path = join(cwd, a.file);
+    const section = protocolSection({ datapackId, agentId: `${a.prefix}:${name}` });
+    const current = read(path);
+    if (current === null) steps.push({ path, action: 'create', content: `# ${name}: instructions for ${a.title}\n\n${section}` });
+    else if (current.includes(MARKER)) steps.push({ path, action: 'skip', reason: 'already has the Meko section' });
+    else steps.push({ path, action: 'append', content: `${current.replace(/\s*$/, '')}\n\n${section}` });
+  }
+  if (read(join(cwd, 'context', 'STYLE_GUIDE.md')) === null) {
+    steps.push({ path: join(cwd, 'context', 'STYLE_GUIDE.md'), action: 'create', content: STYLE_GUIDE });
+    steps.push({ path: join(cwd, 'context', 'adr', 'ADR-001-template.md'), action: 'create', content: ADR_TEMPLATE });
+  } else steps.push({ path: join(cwd, 'context'), action: 'skip', reason: 'context/STYLE_GUIDE.md already exists' });
+  return { name, steps };
+}
+
+export function apply(steps) {
+  for (const s of steps) {
+    if (s.action === 'skip') continue;
+    mkdirSync(dirname(s.path), { recursive: true });
+    writeFileSync(s.path, s.content);
+  }
+}
+
+export function nextSteps(datapackId) {
+  return `Next steps:
+  1. Write your standards in context/ (one rule per row in STYLE_GUIDE.md, one ADR per decision).
+  2. Upload them:   MEKO_API_KEY=... MEKO_DATAPACK_ID=${datapackId} npx github:D0ingC0des/onecontext upload
+  3. Connect each agent to Meko:
+     claude mcp add --transport http -s user meko https://mcp.mekodata.ai/mcp --header "Authorization: Bearer $MEKO_API_KEY"
+     codex mcp add meko --url https://mcp.mekodata.ai/mcp --bearer-token-env-var MEKO_API_KEY
+  4. Commit CLAUDE.md, AGENTS.md and context/.`;
+}

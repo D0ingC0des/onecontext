@@ -28,7 +28,7 @@ Built for **ContextCon: Remember Everything**, theme 1, *One Memory, Every Codin
 
 ## Rules files per agent vs. one shared memory
 
-| | Rules file per agent (`CLAUDE.md`, `AGENTS.md`, `.cursorrules`…) | OneContext (one Meko datapack) |
+| | A rules file per agent | OneContext (one Meko datapack) |
 |---|---|---|
 | **Where the standards live** | A copy in each agent's file, edited by hand | Once, in the datapack's knowledge base (`context/`) |
 | **Keeping agents in sync** | Every change has to be repeated in every file, and copies drift | Every agent reads the same source; the agent files only hold the protocol |
@@ -99,7 +99,21 @@ Eight rules, each with an ADR and, where possible, an automatic check:
   (input including cache, plus output).
 - Results: `bench/results/` locally and the `onecontext` schema, shown on the dashboard.
 
-## Setup
+## Use it in your repository
+
+```bash
+npx github:D0ingC0des/onecontext init --datapack <your-meko-datapack-id>
+```
+
+It writes `CLAUDE.md` and `AGENTS.md` with the Meko protocol (agent ids from the folder name) and a `context/`
+skeleton for the standards. It never overwrites: an existing agent file gets the Meko section appended, and a
+second run changes nothing. `--dry-run` shows the plan first. Then write the standards in `context/` and upload them:
+
+```bash
+MEKO_API_KEY=... MEKO_DATAPACK_ID=... npx github:D0ingC0des/onecontext upload
+```
+
+## Setup (this repository)
 
 Requirements: Node 20.18+, pnpm 12, a free Meko Cloud account, and Claude Code and/or Codex.
 

@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "bench": "tsx src/run.ts",
+    "realworld": "tsx src/realworld.ts",
     "import": "tsx src/import.ts",
     "test": "vitest run",
     "lint": "tsc -p tsconfig.json --noEmit"

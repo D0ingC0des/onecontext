@@ -12,6 +12,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { deleteRunMemories } from './memory-cleanup.js';
 import { saveRun, type RunRecord } from './db.js';
 import { assertCanRun, benchTmp, CLAUDE_EXE, claudeArgs, codexArgs, codexEnv, codexMekoCalls, ISOLATED, parseStream, type Trace } from './claude-headless.js';
 import { testViolation, usageFromClaude, usageFromCodex, violationsFromEslint, type Usage, type Violation } from './score.js';
@@ -146,6 +147,9 @@ for (let rep = 1; rep <= repeat; rep++) {
           wt = prepareWorktree(runId, mode);
           const usage = agent === 'claude' ? runClaude(wt, mode, prompt(task)) : runCodex(wt, mode, prompt(task));
           const ev = evaluate(wt);
+          // Memories this run wrote describe its own throwaway change; drop them so the next run starts from the same datapack.
+          const memoriesDeleted = mode === 'meko' ? await deleteRunMemories(DATAPACK, new Date(Date.parse(started) - 60_000).toISOString()) : 0;
+          if (memoriesDeleted) console.log(`  cleaned ${memoriesDeleted} memory(ies) written by this run`);
           // runClaude sets lastTrace; TypeScript cannot see the assignment through the call.
           const trace = lastTrace as Trace | null;
           writeFileSync(join(RESULTS, 'patches', `${runId}.patch`), ev.patch);

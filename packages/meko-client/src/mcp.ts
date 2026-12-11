@@ -71,6 +71,16 @@ export class MekoClient {
     return out;
   }
 
+  /** Memories in the datapack (owner sees every member's), one page. Each row carries id, agent_id and created_at. */
+  async memoriesList(conversationId: string, page = 1): Promise<{ memories: { id: string; agent_id: string; created_at: string; data: string }[]; total_pages: number }> {
+    return (await this.call('memory_get_all', { conversation_id: conversationId, datapack_id: this.datapackId, agent_id: this.agentId, page, page_size: 100 })) as never;
+  }
+
+  /** Permanently deletes one memory; agentId must be the writer's. */
+  async memoryDelete(conversationId: string, memoryId: string, agentId: string): Promise<void> {
+    await this.call('memory_delete_by_id', { conversation_id: conversationId, datapack_id: this.datapackId, agent_id: agentId, memory_id: memoryId });
+  }
+
   async conversationCreate(title?: string): Promise<string> {
     const r = (await this.call('conversation_create', { agent_id: this.agentId, datapack_id: this.datapackId, title })) as { id: string };
     return r.id;

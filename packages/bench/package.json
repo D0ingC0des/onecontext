@@ -12,6 +12,7 @@
     "lint": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@onecontext/meko-client": "workspace:*",
     "postgres": "^4.2.0"
   },
   "devDependencies": {

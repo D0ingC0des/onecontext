@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Usage: npx github:D0ingC0des/onecontext init --datapack <id> [--name <project>] [--dry-run]
-//        npx github:D0ingC0des/onecontext upload   (MEKO_API_KEY and MEKO_DATAPACK_ID set; uploads ./context)
+// Usage: npx --allow-git=all github:D0ingC0des/onecontext init --datapack <id> [--name <project>] [--dry-run]
+//        npx --allow-git=all github:D0ingC0des/onecontext upload   (MEKO_API_KEY and MEKO_DATAPACK_ID set; uploads ./context)
 import { relative } from 'node:path';
 import { apply, nextSteps, plan } from '../src/init.mjs';
 

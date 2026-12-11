@@ -90,7 +90,7 @@ export function apply(steps) {
 export function nextSteps(datapackId) {
   return `Next steps:
   1. Write your standards in context/ (one rule per row in STYLE_GUIDE.md, one ADR per decision).
-  2. Upload them:   MEKO_API_KEY=... MEKO_DATAPACK_ID=${datapackId} npx github:D0ingC0des/onecontext upload
+  2. Upload them:   MEKO_API_KEY=... MEKO_DATAPACK_ID=${datapackId} npx --allow-git=all github:D0ingC0des/onecontext upload
   3. Connect each agent to Meko:
      claude mcp add --transport http -s user meko https://mcp.mekodata.ai/mcp --header "Authorization: Bearer $MEKO_API_KEY"
      codex mcp add meko --url https://mcp.mekodata.ai/mcp --bearer-token-env-var MEKO_API_KEY

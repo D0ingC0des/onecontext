@@ -101,19 +101,29 @@ Eight rules, each with an ADR and, where possible, an automatic check:
 
 ## Use it in your repository
 
+**Before you start:** a free [Meko Cloud](https://mekodata.ai) account, one datapack created there (its id goes in
+`--datapack`) and your Meko API key.
+
+One command (the `--allow-git=all` flag is needed only until the CLI is on the npm registry, because npm 12 refuses
+packages fetched from git by default):
+
 ```bash
 npx --allow-git=all github:D0ingC0des/onecontext init --datapack <your-meko-datapack-id>
 ```
 
-It writes `CLAUDE.md` and `AGENTS.md` with the Meko protocol (agent ids from the folder name), a `context/`
-skeleton for the standards, and a `.mcp.json` that connects Claude Code to Meko with `${MEKO_API_KEY}` read from
-the environment, so no key is ever committed. It never overwrites: an existing agent file gets the Meko section appended, and a
-second run changes nothing. `--dry-run` shows the plan first. (`--allow-git=all` is needed because npm 12 refuses
-packages fetched from git by default; it goes away once the CLI is on the npm registry.) Then write the standards in `context/` and upload them:
+It writes `CLAUDE.md`, `AGENTS.md`, a `context/` skeleton for your standards and a `.mcp.json` for Claude Code.
+
+- **It never overwrites.** An existing agent file gets the Meko section appended, and a second run changes nothing.
+- **No key is ever committed.** `.mcp.json` reads `${MEKO_API_KEY}` from your environment.
+- **`--dry-run` shows the plan first.**
+
+Write your standards in `context/`, then upload them:
 
 ```bash
 MEKO_API_KEY=... MEKO_DATAPACK_ID=... npx --allow-git=all github:D0ingC0des/onecontext upload
 ```
+
+Then open Claude Code or Codex in the repository: both read the same standards from the datapack.
 
 ## Setup (this repository)
 

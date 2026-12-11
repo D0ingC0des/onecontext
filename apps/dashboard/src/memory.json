@@ -4,11 +4,5 @@
   "text": "ADR-001 (TaskAPI): API errors must always be returned as JSON { code, message } with the correct HTTP status; handlers never throw raw errors.",
   "created_at": "2026-12-09T15:19:14.573527Z",
   "state": "learning"
- },
- {
-  "agent": "codex:ofetch",
-  "text": "ADR-F06: ofetch query booleans serialize as 1 and 0, preserving false values; query serialization tests assert the raw request query string.",
-  "created_at": "2026-12-11T16:56:37.359566Z",
-  "state": "learning"
  }
 ]

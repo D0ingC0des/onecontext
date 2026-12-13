@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactElement } from 'react';
-import { agentLabel, costSummary, fmtInt, fmtK, fmtUsd, headlineFromRuns, LIST_PRICE, measuredRuns, pairByRule, PRIMARY_MODEL, rulesFollowed, sortTimeline, taskDetails, type MemoryEvent, type Mode, type Summary } from './model.js';
+import { agentLabel, costSummary, fmtInt, fmtK, fmtUsd, headlineFromRuns, LIST_PRICE, measuredRuns, modelLabel, pairByRule, PRIMARY_MODEL, rulesAcrossAgents, sortTimeline, taskDetails, type MemoryEvent, type Mode, type Summary } from './model.js';
 import memorySnapshot from './memory.json';
 
 const MODE_LABEL: Record<Mode, string> = { baseline: 'Without Meko', meko: 'With Meko' };
@@ -95,7 +95,9 @@ export function App({ initial }: { initial: Summary }): ReactElement {
   const h = headlineFromRuns(measured.runs);
   const meta = Object.fromEntries(data.byTask.map((t) => [t.task_id, { title: t.title, repo: t.repo }]));
   const tasks = taskDetails(measured.runs, meta);
-  const rf = rulesFollowed(measured.runs);
+  // Rules add up across every agent; cost, tokens and quality stay on the primary model.
+  const { total: rf, byAgent } = rulesAcrossAgents(data.runs);
+  const primary = modelLabel(PRIMARY_MODEL);
   // Per task: every isolated agent/model (primary first); before isolation, the pilot runs.
   const listRuns = measured.isolated ? data.runs.filter((r) => r.isolated) : measured.runs;
   const who = (r: { model?: string | null; agent: string }) => r.model ?? r.agent;
@@ -104,9 +106,6 @@ export function App({ initial }: { initial: Summary }): ReactElement {
     const labels = [...new Set(rs.map(who))].sort((a, b) => (a === PRIMARY_MODEL ? -1 : b === PRIMARY_MODEL ? 1 : a.localeCompare(b)));
     return { id, title: meta[id]?.title ?? id, repo: meta[id]?.repo ?? '', agents: labels.map((l) => ({ l, d: taskDetails(rs.filter((r) => who(r) === l), meta)[0]! })) };
   });
-  // Other isolated agents/models, shown next to the headline so the figure is not read as the only one.
-  const others = [...new Set(data.runs.filter((r) => r.isolated && r.rules_checked && r.model !== PRIMARY_MODEL).map((r) => r.model ?? r.agent))]
-    .map((m) => ({ m, rf: rulesFollowed(data.runs.filter((r) => r.isolated && (r.model ?? r.agent) === m)) }));
   const pct = (x: { passed: number; checked: number }) => (x.checked ? Math.round((100 * x.passed) / x.checked) : null);
   const ruleRows = pairByRule(data.byRule);
   const rules = ruleRows.map((r) => ({ key: r.rule_id, label: `${r.rule_id} · ${RULE_NAMES[r.rule_id]}`, baseline: r.baseline, meko: r.meko }));
@@ -116,6 +115,7 @@ export function App({ initial }: { initial: Summary }): ReactElement {
   const qualityValue = v.meko === 0 && v.baseline === 0 && t.meko === 100 && t.baseline === 100 ? 'All clear' : `${fmtDec(v.meko)} vs ${fmtDec(v.baseline)}`;
   const pilot = !measured.isolated;
   const cost = costSummary(measured.runs);
+  const onPrimary = pilot ? '' : ` · ${primary.replace('Claude ', '')}`;
   const saves = cost.savedPct !== null && cost.savedPct > 0;
   const timeline = sortTimeline(memorySnapshot as MemoryEvent[]);
 
@@ -130,10 +130,10 @@ export function App({ initial }: { initial: Summary }): ReactElement {
         </p>
         <div className="hero-stat" aria-label="Headline result">
           <span className="hero-num">{pct(rf.meko) === null ? '–' : `${pct(rf.meko)}%`}<span className="hero-num-label">of team rules followed</span></span>
-          <span>with Meko on a real open-source repository, against {pct(rf.baseline) ?? '–'}% without it ({rf.meko.passed}/{rf.meko.checked} vs {rf.baseline.passed}/{rf.baseline.checked} hidden checks{measured.isolated ? `, ${PRIMARY_MODEL}, isolated runs` : ''}).
-            Cost per task: {fmtUsd(cost.perRun.meko)} with Meko, {fmtUsd(cost.perRun.baseline)} without.
-            {others.length > 0 && <span className="muted"> Also measured: {others.map((o) => `${o.m} ${o.rf.meko.passed}/${o.rf.meko.checked} vs ${o.rf.baseline.passed}/${o.rf.baseline.checked}`).join(' · ')}.</span>}
-            <span className="muted"> {pilot ? 'Pilot' : 'Measured'}: {tasks.length} task{tasks.length === 1 ? '' : 's'}, {h.runs} run{h.runs === 1 ? '' : 's'}.</span>
+          <span>with Meko on a real open-source repository, against {pct(rf.baseline) ?? '–'}% without it ({rf.meko.passed}/{rf.meko.checked} vs {rf.baseline.passed}/{rf.baseline.checked} hidden checks{byAgent.length > 1 ? `, ${byAgent.length} models added up` : ''}).
+            {byAgent.length > 0 && <> {byAgent.map((a) => `${a.label}: ${a.rules.meko.passed}/${a.rules.meko.checked} vs ${a.rules.baseline.passed}/${a.rules.baseline.checked}`).join(' · ')}.</>}
+            {' '}Cost per task{measured.isolated ? ` on ${primary}` : ''}: {fmtUsd(cost.perRun.meko)} with Meko, {fmtUsd(cost.perRun.baseline)} without.
+            <span className="muted"> {pilot ? `Pilot: ${h.runs} run${h.runs === 1 ? '' : 's'}.` : 'One run per task, mode and model. Rule checks are separate from the project\'s own tests, listed per run below.'}</span>
           </span>
         </div>
         {pilot && (
@@ -164,10 +164,10 @@ export function App({ initial }: { initial: Summary }): ReactElement {
       {pilot && <p className="banner">Pilot data: {h.runs} run(s) so far. The full benchmark (10 tasks × 2 modes × 2 agents) runs in January.</p>}
 
       <section className="tiles" aria-label="Headline results">
-        <Tile accent label="Team rules followed" value={pct(rf.meko) === null ? '–' : `${pct(rf.meko)}% vs ${pct(rf.baseline) ?? '–'}%`} note={`hidden rule checks passed with vs without Meko: ${rf.meko.passed}/${rf.meko.checked} vs ${rf.baseline.passed}/${rf.baseline.checked}`} />
-        <Tile label="Fresh tokens per task" value={`${fmtK(h.tokens.meko)} vs ${fmtK(h.tokens.baseline)}`} note={`with vs without Meko${h.tokenReductionPct === null ? '' : ` (${h.tokenReductionPct >= 0 ? '−' : '+'}${Math.round(Math.abs(h.tokenReductionPct))}%)`} · ${tasks.length} task(s), ${h.runs} run(s)`} />
-        <Tile label="Quality" value={qualityValue} note={`violations per run ${fmtDec(h.violations.meko)} vs ${fmtDec(h.violations.baseline)}; tests passing ${fmtInt(h.testsPassedPct.meko)}% vs ${fmtInt(h.testsPassedPct.baseline)}% (with vs without Meko)`} />
-        <Tile label="Cost per task" value={cost.savedPerRunUsd === null ? '–' : cost.savedPerRunUsd >= 0 ? `${fmtUsd(cost.savedPerRunUsd)} saved` : `${fmtUsd(-cost.savedPerRunUsd)} more`} note={`${fmtUsd(cost.perRun.meko)} vs ${fmtUsd(cost.perRun.baseline)} per run (with vs without Meko)${cost.estimated ? ' · estimated at list price, see below' : ''}`} />
+        <Tile accent label="Team rules followed" value={pct(rf.meko) === null ? '–' : `${pct(rf.meko)}% vs ${pct(rf.baseline) ?? '–'}%`} note={`hidden rule checks passed with vs without Meko${byAgent.length ? `, ${byAgent.map((a) => a.label).join(' + ')}` : ''}: ${rf.meko.passed}/${rf.meko.checked} vs ${rf.baseline.passed}/${rf.baseline.checked}`} />
+        <Tile label={`Fresh tokens per task${onPrimary}`} value={`${fmtK(h.tokens.meko)} vs ${fmtK(h.tokens.baseline)}`} note={`with vs without Meko${h.tokenReductionPct === null ? '' : ` (${h.tokenReductionPct >= 0 ? '−' : '+'}${Math.round(Math.abs(h.tokenReductionPct))}%)`} · ${tasks.length} task(s), ${h.runs} run(s)`} />
+        <Tile label={`Quality${onPrimary}`} value={qualityValue} note={`violations per run ${fmtDec(h.violations.meko)} vs ${fmtDec(h.violations.baseline)}; tests passing ${fmtInt(h.testsPassedPct.meko)}% vs ${fmtInt(h.testsPassedPct.baseline)}% (with vs without Meko)`} />
+        <Tile label={`Cost per task${onPrimary}`} value={cost.savedPerRunUsd === null ? '–' : cost.savedPerRunUsd >= 0 ? `${fmtUsd(cost.savedPerRunUsd)} saved` : `${fmtUsd(-cost.savedPerRunUsd)} more`} note={`${fmtUsd(cost.perRun.meko)} vs ${fmtUsd(cost.perRun.baseline)} per run (with vs without Meko)${cost.estimated ? ' · estimated at list price, see below' : ''}`} />
       </section>
 
       <section className="card" id="tasks">
@@ -215,7 +215,7 @@ export function App({ initial }: { initial: Summary }): ReactElement {
         <h2>What it costs</h2>
         <p><strong>Memory costs more per task. What it buys is rules no agent can guess.</strong></p>
         <p className="muted">
-          With Meko a run cost <strong>{fmtUsd(cost.perRun.meko)}</strong> against <strong>{fmtUsd(cost.perRun.baseline)}</strong> without it
+          With Meko a run{pilot ? '' : ` on ${primary}`} cost <strong>{fmtUsd(cost.perRun.meko)}</strong> against <strong>{fmtUsd(cost.perRun.baseline)}</strong> without it
           {cost.savedPct === null ? '.' : <>, <strong>{Math.round(Math.abs(cost.savedPct))}% {saves ? 'less' : 'more'}</strong>.</>}
           {saves && cost.savedPerRunUsd !== null && <> As an illustration only: if a small team ran 10 similar tasks a day for 22 working days, the pilot's difference would add up to about {fmtUsd(cost.savedPerRunUsd * 10 * 22)} a month. Real savings depend on the tasks, the model and the cache.</>}
         </p>

@@ -33,8 +33,8 @@ Last updated: 2026-12-11 evening (PRs #18–#33). Next: Codex runs, then the Jan
 
 ## Benchmark
 - **Isolated results (2026-12-11):** see `bench/realworld/ofetch/RESULTS.md`. On ofetch, hidden team-rule checks pass 10/10 with Meko
-  and 2/10 without, on Sonnet 5.5 and Haiku 5.5; cost per task is about 1.4× to 2.5× higher with Meko. On T04 both modes have 0 violations.
-- **Dashboard headline:** rules followed (isolated runs on `claude-sonnet-5-5`, `PRIMARY_MODEL` in `apps/dashboard/src/model.ts`), with cost next to it.
+  and 2/10 without, on Sonnet 5.5 and Haiku 5.5 (15/15 and 3/15 with Codex); cost per task on Claude is about 1.4× to 2.5× higher with Meko. On T04 both modes have 0 violations.
+- **Dashboard headline:** rules followed, added up across every agent (15/15 vs 3/15; `rulesAcrossAgents`). Cost, tokens and quality stay on `claude-sonnet-5-5` (`PRIMARY_MODEL` in `apps/dashboard/src/model.ts`), with cost next to it.
   Tokens are fresh input + output; prompt-cache reads are in `cache_read_tokens`.
 - **The T04 pilot (−56% tokens) was contaminated** by the operator's config and is shown only as *pilot*.
 - **Running the bench:** needs `ANTHROPIC_API_KEY` (isolated `--bare`), `MEKO_API_KEY`, `DATABASE_URL`; model via `BENCH_CLAUDE_MODEL`.

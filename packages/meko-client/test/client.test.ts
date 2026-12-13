@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MekoClient, MekoToolError, parseToolResult, QuotaExceededError, QuotaGuard, RateLimiter, withRetry } from '../src/index.js';
+import { MekoClient, MekoRest, MekoToolError, parseToolResult, QuotaExceededError, QuotaGuard, RateLimiter, withRetry } from '../src/index.js';
 import type { ToolCaller } from '../src/index.js';
 
 const text = (v: unknown): { content: { type: string; text: string }[] } => ({ content: [{ type: 'text', text: JSON.stringify(v) }] });
@@ -48,6 +48,14 @@ describe('MekoClient', () => {
     const quota = new QuotaGuard(null);
     for (let i = 0; i < 800; i++) quota.record('context_search');
     await expect(client(fakeCaller({}), quota).contextSearch('c1', 'q')).rejects.toBeInstanceOf(QuotaExceededError);
+  });
+});
+
+describe('MekoRest', () => {
+  it('returns the learning text as memory, whichever field the API uses', async () => {
+    const body = { data: { memories: [{ id: 'm1', data: 'ADR-001' }, { id: 'm2', memory: 'ADR-002' }] } };
+    const rest = new MekoRest('key', 'dp', 'https://meko.test', async () => new Response(JSON.stringify(body)));
+    expect((await rest.listLearnings()).map((l) => l.memory)).toEqual(['ADR-001', 'ADR-002']);
   });
 });
 

@@ -20,8 +20,11 @@ export class MekoRest {
   }
 
   async listLearnings(): Promise<Learning[]> {
-    const r = await this.req<Learning[] | { memories?: Learning[]; results?: Learning[] }>(`/memories?datapack_id=${this.datapackId}&scope=learnings`);
-    return Array.isArray(r) ? r : (r.memories ?? r.results ?? []);
+    // This endpoint names the text `data`; MCP names it `memory`. Callers always get `memory`.
+    type Raw = Omit<Learning, 'memory'> & { id: string; memory?: string; data?: string };
+    const r = await this.req<Raw[] | { memories?: Raw[]; results?: Raw[] }>(`/memories?datapack_id=${this.datapackId}&scope=learnings`);
+    const rows = Array.isArray(r) ? r : (r.memories ?? r.results ?? []);
+    return rows.map((l) => ({ ...l, memory: l.memory ?? l.data ?? '' }));
   }
 
   /** Promote learnings to shared (collective) knowledge. Body per models.PromoteMemoriesRequest. */

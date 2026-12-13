@@ -23,8 +23,8 @@ Built for **ContextCon: Remember Everything**, theme 1, *One Memory, Every Codin
    and comments with a table: rule, file and line, problem, and the ADR or memory it relied on.
 3. **Learnings with a human in the loop.** A 👍 on a review comment turns its violations into learnings. A person
    promotes them to shared knowledge or keeps them private.
-4. **Measured, not claimed.** The same 10 feature tasks run with and without Meko, in clean worktrees, scored by lint
-   rules, tests and each agent's own token report.
+4. **Measured, not claimed.** The same tasks run with and without Meko, from clean checkouts, scored by hidden rule
+   checks, lint rules, tests and each agent's own token report.
 
 ## Rules files per agent vs. one shared memory
 
@@ -39,8 +39,9 @@ Built for **ContextCon: Remember Everything**, theme 1, *One Memory, Every Codin
 | **Team rules followed** (isolated runs on ofetch, a real repo) | 2 of 10 hidden rule checks | 10 of 10, on Sonnet 5.5 and Haiku 5.5 ([results](bench/realworld/ofetch/RESULTS.md)) |
 | **Cost per task** | Lower: no search, fewer turns | About 1.4× to 2.5× higher in these runs: the price of following the rules |
 
-The pilot is a single task. The full benchmark (10 tasks × 2 modes × 2 agents) runs in January, and its
-results replace this line on the [dashboard](https://onecontext-dashboard.vercel.app).
+These are first results, not a statistic: two tasks on ofetch, one run per task, mode and model. Codex shows the same
+pattern (5 of 5 checks with Meko, 1 of 5 without). The full benchmark (10 tasks × 2 modes × 2 agents) runs in January,
+and its results will appear on the [dashboard](https://onecontext-dashboard.vercel.app).
 
 ## How Meko is used
 
@@ -90,12 +91,15 @@ Eight rules, each with an ADR and, where possible, an automatic check:
 
 ## Benchmark method
 
-- 10 feature tasks (`bench/tasks.json`), each exercising 2 to 6 rules.
+- 10 feature tasks (`bench/tasks.json`), each exercising 2 to 6 rules, plus tasks on a real open-source repository,
+  ofetch (`bench/realworld/ofetch/`), scored by hidden checks of team rules the prompt does not mention.
 - Each run starts from a fresh git worktree of `main`. `context/` and `bench/` are removed in **both** modes, so the
   only difference is where the agent gets the standards:
   - **Without Meko:** each tool's own notes file (`bench/baseline/`), partial and written separately, as in a real team.
   - **With Meko:** the protocol files (no rules inside) and the Meko MCP.
-- Agents run headless: Claude Code (`--setting-sources project`, no user settings) and Codex (`exec --json`).
+- Agents run headless and isolated, so the operator's own config, skills and memory never reach them: Claude Code with
+  `--bare`, and Codex (`exec --json`) with a fresh `CODEX_HOME`. Runs where isolation, a file write or a Meko call fails
+  are marked invalid and left out of the results.
 - Scoring: project lint rules, missing tests (R08), `tsc` and Vitest, and tokens from each agent's own usage report
   (input including cache, plus output).
 - Results: `bench/results/` locally and the `onecontext` schema, shown on the dashboard.

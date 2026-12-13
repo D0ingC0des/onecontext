@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fmtK, headline, measuredRuns, headlineFromRuns, rulesFollowed, taskDetails, pairByRule, pairByTask, runCost, costSummary, agentLabel, sortTimeline } from '../src/model.js';
+import { fmtK, headline, measuredRuns, headlineFromRuns, modelLabel, rulesAcrossAgents, rulesFollowed, taskDetails, pairByRule, pairByTask, runCost, costSummary, agentLabel, sortTimeline } from '../src/model.js';
 
 describe('dashboard model', () => {
   it('weights averages by run count and computes the token reduction', () => {
@@ -84,6 +84,24 @@ describe('measured runs', () => {
     const m = measuredRuns([run('baseline', {}), run('meko', { isolated: true, model: 'claude-haiku-5-5' }), ...iso]);
     expect(m).toEqual({ isolated: true, runs: iso });
     expect(headlineFromRuns(m.runs).tokenReductionPct).toBe(50);
+  });
+});
+
+describe('rules across agents', () => {
+  const run = (agent: string, model: string | null, mode: 'baseline' | 'meko', passed: number, over: object = {}) => ({ task_id: 'OF-T1', mode, agent, model, isolated: true, rules_checked: 5, rules_passed: passed, total_tokens: 1, tests_passed: true, finished_at: '', violations: 0, ...over });
+  const runs = [
+    run('codex', 'codex (default model)', 'meko', 5), run('codex', 'codex (default model)', 'baseline', 1),
+    run('claude', 'claude-haiku-5-5', 'meko', 5), run('claude', 'claude-haiku-5-5', 'baseline', 1),
+    run('claude', 'claude-sonnet-5-5', 'meko', 5), run('claude', 'claude-sonnet-5-5', 'baseline', 1),
+  ];
+  it('adds up every isolated run and lists the primary model first', () => {
+    const r = rulesAcrossAgents([...runs, run('claude', null, 'meko', 0, { isolated: false }), run('codex', null, 'meko', 0, { rules_checked: null })]);
+    expect(r.total).toEqual({ baseline: { passed: 3, checked: 15 }, meko: { passed: 15, checked: 15 } });
+    expect(r.byAgent.map((a) => a.label)).toEqual(['Claude Sonnet 5.5', 'Claude Haiku 5.5', 'Codex']);
+    expect(r.byAgent[2]!.rules.baseline).toEqual({ passed: 1, checked: 5 });
+  });
+  it('labels an unknown model with its own id', () => {
+    expect(modelLabel('gpt-x')).toBe('gpt-x');
   });
 });
 

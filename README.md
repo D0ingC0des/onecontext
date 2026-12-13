@@ -36,11 +36,11 @@ Built for **ContextCon: Remember Everything**, theme 1, *One Memory, Every Codin
 | **A human correction** | Fixed in that chat only, so the same mistake comes back elsewhere | Saved as a memory, so no other agent repeats it |
 | **What gets loaded** | The whole file, on every task, relevant or not | Only what `context_search` returns for the task at hand |
 | **Code review** | Reviewer needs its own copy of the rules | The review agent cites the ADR or memory it used, on every PR |
-| **Team rules followed** (isolated runs on ofetch, a real repo) | 2 of 10 hidden rule checks | 10 of 10, on Sonnet 5.5 and Haiku 5.5 ([results](bench/realworld/ofetch/RESULTS.md)) |
+| **Team rules followed** (isolated runs on ofetch, a real repo) | 3 of 15 hidden rule checks | 15 of 15, on Sonnet 5.5, Haiku 5.5 and Codex ([results](bench/realworld/ofetch/RESULTS.md)) |
 | **Cost per task** | Lower: no search, fewer turns | About 1.4× to 2.5× higher in these runs: the price of following the rules |
 
-These are first results, not a statistic: two tasks on ofetch, one run per task, mode and model. Codex shows the same
-pattern (5 of 5 checks with Meko, 1 of 5 without). The full benchmark (10 tasks × 2 modes × 2 agents) runs in January,
+These are first results, not a statistic: two tasks on ofetch, one run per task, mode and model. Every agent shows
+the same pattern (5 of 5 checks with Meko, 1 of 5 without). The full benchmark (10 tasks × 2 modes × 2 agents) runs in January,
 and its results will appear on the [dashboard](https://onecontext-dashboard.vercel.app).
 
 ## How Meko is used

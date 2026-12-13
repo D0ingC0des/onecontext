@@ -59,8 +59,8 @@ The 6 runs are in `results/invalid-t3-prompt-leak.jsonl`.
   prompt cache on every later turn. The dashboard therefore leads with rules followed, shows cost next to it, and counts fresh
   tokens (cache reads, billed at ~10%, are kept apart).
 - **Haiku is in the measurement** so the result is not tied to one model. Same pattern: without Meko it misses the team rules; with
-  Meko it finds and applies them. It is about 8× cheaper than Sonnet, so its runs are cheap evidence, but the headline uses Sonnet,
-  the bench's primary model.
+  Meko it finds and applies them. It is about 8× cheaper than Sonnet, so its runs are cheap evidence, but cost, tokens and quality
+  on the dashboard use Sonnet, the bench's primary model. Rules followed add up all three: 15/15 against 3/15.
 - **n = 1 per task, mode and model.** This is evidence, not a statistic. The full run (10 tasks × 2 modes × 2 agents) is in January.
 - Memories written by one run (`memory_add`) are visible to later runs in the same datapack. The rules themselves were already in
   the knowledge base, so this does not hand a later run anything new, but runs are not fully independent.

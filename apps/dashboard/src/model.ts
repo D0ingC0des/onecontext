@@ -38,11 +38,11 @@ export function headline(rows: ModeRow[]): Headline {
   };
 }
 
-/** The model the headline is measured on. Other models' runs stay in the Runs table. */
+/** The model cost, tokens and quality are measured on: agents report those differently. Rules followed add up every agent. */
 export const PRIMARY_MODEL = 'claude-sonnet-5-5';
 
 /**
- * The runs the headline counts: isolated runs on the primary model as soon as there is at least one per mode;
+ * The runs behind cost, tokens and quality: isolated runs on the primary model as soon as there is at least one per mode;
  * before that, the pilot runs (flagged on the page as a first measurement).
  */
 export function measuredRuns(runs: RunRow[]): { runs: RunRow[]; isolated: boolean } {
@@ -81,6 +81,26 @@ export function tasksFromRuns(runs: RunRow[], titles: Record<string, string>): {
 export function rulesFollowed(runs: RunRow[]): Record<Mode, { passed: number; checked: number }> {
   const sum = (mode: Mode) => runs.filter((r) => r.mode === mode && r.rules_checked).reduce((a, r) => ({ passed: a.passed + (r.rules_passed ?? 0), checked: a.checked + (r.rules_checked ?? 0) }), { passed: 0, checked: 0 });
   return { baseline: sum('baseline'), meko: sum('meko') };
+}
+
+export interface AgentRules { label: string; rules: Record<Mode, { passed: number; checked: number }> }
+
+/** Rule checks over every isolated run, all agents added up, plus one entry per agent/model (primary model first). */
+export function rulesAcrossAgents(runs: RunRow[]): { total: Record<Mode, { passed: number; checked: number }>; byAgent: AgentRules[] } {
+  const counted = runs.filter((r) => r.isolated && r.rules_checked);
+  const keys = [...new Set(counted.map((r) => r.model ?? r.agent))]
+    .sort((a, b) => (a === PRIMARY_MODEL ? -1 : b === PRIMARY_MODEL ? 1 : a.localeCompare(b)));
+  return {
+    total: rulesFollowed(counted),
+    byAgent: keys.map((k) => ({ label: modelLabel(k), rules: rulesFollowed(counted.filter((r) => (r.model ?? r.agent) === k)) })),
+  };
+}
+
+/** "claude-sonnet-5-5" -> "Claude Sonnet 5.5"; "codex (default model)" -> "Codex". */
+export function modelLabel(model: string): string {
+  const claude = /^claude-([a-z]+)-(\d+)-(\d+)$/.exec(model);
+  if (claude) return `Claude ${claude[1]!.charAt(0).toUpperCase()}${claude[1]!.slice(1)} ${claude[2]}.${claude[3]}`;
+  return model.startsWith('codex') ? 'Codex' : model;
 }
 
 export interface TaskSide { runs: number; cost: number | null; tokens: number | null; rules: { passed: number; checked: number } | null; violations: number }

@@ -1,6 +1,6 @@
 # Architecture
 
-OneRecall has one source of truth, a Meko datapack. Everything else writes to it, reads from it or measures it.
+RuleRecall has one source of truth, a Meko datapack. Everything else writes to it, reads from it or measures it.
 
 ```mermaid
 flowchart LR

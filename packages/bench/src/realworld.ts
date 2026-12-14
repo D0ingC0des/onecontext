@@ -3,7 +3,7 @@
 //   pnpm realworld --tasks T1,T2 --modes baseline,meko
 //
 // baseline: the repository exactly as published (no agent notes), Meko MCP off.
-// meko:     CLAUDE.md written by `onerecall init` (protocol only, no rules) + Meko MCP on.
+// meko:     CLAUDE.md written by `rulerecall init` (protocol only, no rules) + Meko MCP on.
 // Scoring: hidden checks (bench/realworld/<repo>/checks), copied in only after the agent finishes,
 // plus the repo's own suite and tsc. Tokens from the agent's own usage report.
 import { execFileSync, spawnSync } from 'node:child_process';

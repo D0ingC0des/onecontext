@@ -1,4 +1,4 @@
-// `onerecall init`: wires a repository to one shared Meko datapack.
+// `rulerecall init`: wires a repository to one shared Meko datapack.
 // Pure planning (plan) is separate from writing (apply) so it can be tested without touching disk.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';

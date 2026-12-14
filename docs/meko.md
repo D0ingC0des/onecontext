@@ -4,8 +4,8 @@
 
 | Datapack | Used by | Contents |
 |---|---|---|
-| `onerecall-taskapi` | Agents and reviews in this repository | Style guide, conventions, 8 ADRs, checklist, FAQ, team memories |
-| `onerecall-ofetch-realworld` | ofetch benchmark | Seven conventions (F01–F07) and their ADRs |
+| `rulerecall-taskapi` | Agents and reviews in this repository | Style guide, conventions, 8 ADRs, checklist, FAQ, team memories |
+| `rulerecall-ofetch-realworld` | ofetch benchmark | Seven conventions (F01–F07) and their ADRs |
 
 ## Features used
 

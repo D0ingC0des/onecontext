@@ -6,8 +6,8 @@ You need pnpm 12 and Node 20.18.1 or later. CI uses Node 22, and the dashboard's
 TypeScript directly, such as 24.
 
 ```bash
-git clone https://github.com/D0ingC0des/onerecall.git
-cd onerecall
+git clone https://github.com/D0ingC0des/rulerecall.git
+cd rulerecall
 pnpm install
 pnpm lint
 pnpm test
@@ -78,9 +78,9 @@ GitHub secrets: `MEKO_API_KEY` and `ANTHROPIC_API_KEY`.
 
 ## Publishing the CLI
 
-The CLI is on npm as `onerecall`. For a new version:
+The CLI is on npm as `rulerecall`. For a new version:
 
 1. Raise the version in `packages/cli/package.json`.
 2. Run `npm publish --dry-run` inside `packages/cli` and read the file list.
 3. Run `npm login`, then `npm publish` in an interactive terminal: npm asks for two-factor confirmation in the browser.
-4. Check it from an empty folder with `npx onerecall@latest init --dry-run`.
+4. Check it from an empty folder with `npx rulerecall@latest init --dry-run`.

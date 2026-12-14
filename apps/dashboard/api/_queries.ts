@@ -6,7 +6,7 @@ type Sql = ReturnType<typeof postgres>;
 /** Runs the four summary queries one after another: pipelining them on one connection hangs behind Supabase's transaction pooler. */
 export async function loadSummary(s: Sql): Promise<Record<'byMode' | 'byTask' | 'byRule' | 'runs', unknown[]>> {
   const byMode = await s`select mode, agent, runs::int, avg_tokens::int, avg_violations::float, pct_tests_passed::float from onecontext.v_bench_summary order by agent, mode`;
-  const byTask = await s`select r.task_id, t.title, replace(t.repo, 'onecontext/', 'onerecall/') as repo, r.mode, round(avg(r.total_tokens))::int as avg_tokens, count(*)::int as runs
+  const byTask = await s`select r.task_id, t.title, replace(t.repo, 'onecontext/', 'rulerecall/') as repo, r.mode, round(avg(r.total_tokens))::int as avg_tokens, count(*)::int as runs
     from onecontext.bench_runs r join onecontext.bench_tasks t on t.id = r.task_id
     where r.finished_at is not null group by r.task_id, t.title, t.repo, r.mode order by r.task_id, r.mode`;
   const byRule = await s`select v.rule_id, r.mode, count(*)::int as violations

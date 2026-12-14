@@ -239,7 +239,7 @@ importers:
 
   packages/bench:
     dependencies:
-      '@onerecall/meko-client':
+      '@rulerecall/meko-client':
         specifier: workspace:*
         version: link:../meko-client
       postgres:
@@ -285,7 +285,7 @@ importers:
       '@anthropic-ai/sdk':
         specifier: ^1.18.0
         version: 1.18.0(zod@4.6.7)
-      '@onerecall/meko-client':
+      '@rulerecall/meko-client':
         specifier: workspace:*
         version: link:../meko-client
     devDependencies:

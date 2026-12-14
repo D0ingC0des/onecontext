@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildQuery, buildUserPrompt, changedFiles, formatComment, missingTestsViolation, review } from '../src/review.js';
 import type { ReviewDeps } from '../src/review.js';
-import type { ContextSearchResult } from '@onerecall/meko-client';
+import type { ContextSearchResult } from '@rulerecall/meko-client';
 
 const DIFF = `diff --git a/apps/taskapi/src/routes/tasks.ts b/apps/taskapi/src/routes/tasks.ts
 --- a/apps/taskapi/src/routes/tasks.ts

@@ -1,4 +1,4 @@
-# OneRecall documentation
+# RuleRecall documentation
 
 New here? Start with the [project README](../README.md), then read in this order.
 

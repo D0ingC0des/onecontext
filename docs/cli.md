@@ -3,11 +3,11 @@
 The CLI lives in `packages/cli`. It has no dependencies and two commands.
 
 ```bash
-npx onerecall <command>
+npx rulerecall <command>
 ```
 
-The package is [`onerecall` on npm](https://www.npmjs.com/package/onerecall). To run the code on `main` before a release, use
-`npx --allow-git=all github:D0ingC0des/onerecall <command>`; npm 12 refuses git packages without the flag.
+The package is [`rulerecall` on npm](https://www.npmjs.com/package/rulerecall). To run the code on `main` before a release, use
+`npx --allow-git=all github:D0ingC0des/rulerecall <command>`; npm 12 refuses git packages without the flag.
 
 ## `init`
 
@@ -28,7 +28,7 @@ The first one found wins:
 1. `--datapack`
 2. the id already written in `CLAUDE.md` or `AGENTS.md` by an earlier run
 3. the `MEKO_DATAPACK_ID` variable
-4. a new datapack named `onerecall-<project>-<6 random characters>`, which needs `MEKO_API_KEY`
+4. a new datapack named `rulerecall-<project>-<6 random characters>`, which needs `MEKO_API_KEY`
 
 The suffix is there because datapack names are unique across all of Meko. Creation is never retried: if an answer gets lost,
 a second attempt could leave an extra datapack behind. If creation fails, no file is written.

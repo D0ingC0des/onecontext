@@ -1,6 +1,6 @@
 # Dashboard
 
-[onerecall.vercel.app](https://onerecall.vercel.app) shows the benchmark results and the shared memory timeline. It is a Vite and
+[rulerecall.vercel.app](https://rulerecall.vercel.app) shows the benchmark results and the shared memory timeline. It is a Vite and
 React page with one server function, in `apps/dashboard`.
 
 ## Where the data comes from

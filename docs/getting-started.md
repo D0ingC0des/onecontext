@@ -21,7 +21,7 @@ Both agents read the key from the environment each time they start, so set it pe
 ## 2. Run `init` in your repository
 
 ```bash
-npx onerecall init
+npx rulerecall init
 ```
 
 It creates a datapack and writes the files that connect your agents. Run it with `--dry-run` first to see the plan.
@@ -34,7 +34,7 @@ Edit `context/STYLE_GUIDE.md`: one rule per row, with the question an agent woul
 ## 4. Upload them
 
 ```bash
-npx onerecall upload
+npx rulerecall upload
 ```
 
 Run it again whenever `context/` changes. Meko takes a short while to process new documents.

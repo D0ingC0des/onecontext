@@ -11,7 +11,7 @@ const API = process.env.MEKO_API_URL ?? 'https://api.mekodata.ai/api/v1';
 const KEY = process.env.MEKO_API_KEY;
 const DP = process.env.MEKO_DATAPACK_ID;
 if (!KEY || !DP) throw new Error('MEKO_API_KEY and MEKO_DATAPACK_ID are required');
-const headers = { Authorization: `Bearer ${KEY}`, 'User-Agent': 'onerecall/0.1', 'Content-Type': 'application/json' };
+const headers = { Authorization: `Bearer ${KEY}`, 'User-Agent': 'rulerecall/0.1', 'Content-Type': 'application/json' };
 
 const walk = (dir) => readdirSync(dir).flatMap((f) => {
   const p = join(dir, f);
@@ -28,7 +28,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const current = new Map(); // filename -> sha256 of the local file
 for (const file of walk('context')) {
   const bytes = readFileSync(file);
-  const body = { filename: basename(file), size: bytes.length, content_hash: createHash('sha256').update(bytes).digest('hex'), client: 'onerecall-script' };
+  const body = { filename: basename(file), size: bytes.length, content_hash: createHash('sha256').update(bytes).digest('hex'), client: 'rulerecall-script' };
   current.set(body.filename, body.content_hash);
   const res = await fetch(`${API}/datapacks/${DP}/knowledge-bases/upload-url`, { method: 'POST', headers, body: JSON.stringify(body) });
   const json = await res.json();

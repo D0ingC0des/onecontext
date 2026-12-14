@@ -78,7 +78,7 @@ function ThemeToggle(): ReactElement {
   );
 }
 
-const REPO = 'https://github.com/D0ingC0des/onerecall';
+const REPO = 'https://github.com/D0ingC0des/rulerecall';
 
 export function App({ initial }: { initial: Summary }): ReactElement {
   const [data, setData] = useState<Summary>(initial);
@@ -123,7 +123,7 @@ export function App({ initial }: { initial: Summary }): ReactElement {
     <main className="page">
       <header className="hero">
         <ThemeToggle />
-        <p className="eyebrow"><img src="/favicon.svg" width="20" height="20" alt="" /> OneRecall · ContextCon 2027, theme 1</p>
+        <p className="eyebrow"><img src="/favicon.svg" width="20" height="20" alt="" /> RuleRecall · ContextCon 2027, theme 1</p>
         <h1>One shared memory for Claude Code and Codex</h1>
         <p className="lede">
           Your team's rules and decisions live in one <strong>Meko</strong> datapack that every coding agent and the PR reviewer read and write.
@@ -287,7 +287,7 @@ export function App({ initial }: { initial: Summary }): ReactElement {
           </div>
         </div>
         <p className="muted">
-          Source and benchmark method: <a href={REPO}>github.com/D0ingC0des/onerecall</a> (packages/bench). Built for ContextCon 2027 with Meko by YugabyteDB.
+          Source and benchmark method: <a href={REPO}>github.com/D0ingC0des/rulerecall</a> (packages/bench). Built for ContextCon 2027 with Meko by YugabyteDB.
         </p>
       </footer>
     </main>

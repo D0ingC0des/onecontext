@@ -12,7 +12,7 @@ const fail = (msg) => { console.error(msg); process.exit(1); };
 const cwd = process.cwd();
 // The same file runs from npm and from GitHub (whole repository); messages show the command that works for each.
 const fromGitHub = existsSync(new URL('../../../scripts/upload-context.mjs', import.meta.url));
-const runner = fromGitHub ? 'npx --allow-git=all github:D0ingC0des/onerecall' : 'npx onerecall';
+const runner = fromGitHub ? 'npx --allow-git=all github:D0ingC0des/rulerecall' : 'npx rulerecall';
 
 if (cmd === 'upload') {
   process.env.MEKO_DATAPACK_ID ||= findDatapackId({ cwd }) ?? '';
@@ -46,4 +46,4 @@ const { name, steps } = plan({ cwd, datapackId, project });
 for (const s of steps) console.log(`${s.action.padEnd(6)} ${relative(cwd, s.path) || '.'}${s.reason ? `  (${s.reason})` : ''}`);
 if (dry) { console.log('\nDry run: nothing written.'); process.exit(0); }
 apply(steps);
-console.log(`\nOneRecall set up for "${name}" with datapack ${datapackId}.\n\n${nextSteps(runner)}`);
+console.log(`\nRuleRecall set up for "${name}" with datapack ${datapackId}.\n\n${nextSteps(runner)}`);

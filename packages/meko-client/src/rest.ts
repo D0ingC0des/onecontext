@@ -12,7 +12,7 @@ export class MekoRest {
   private async req<T>(path: string, init: RequestInit = {}): Promise<T> {
     const res = await this.fetchImpl(`${this.base}${path}`, {
       ...init,
-      headers: { Authorization: `Bearer ${this.apiKey}`, 'User-Agent': 'onerecall/0.1', 'Content-Type': 'application/json', ...(init.headers ?? {}) },
+      headers: { Authorization: `Bearer ${this.apiKey}`, 'User-Agent': 'rulerecall/0.1', 'Content-Type': 'application/json', ...(init.headers ?? {}) },
     });
     const body = (await res.json().catch(() => ({}))) as { data?: T } & Record<string, unknown>;
     if (!res.ok) throw new Error(`Meko REST ${init.method ?? 'GET'} ${path}: ${res.status} ${JSON.stringify(body).slice(0, 300)}`);

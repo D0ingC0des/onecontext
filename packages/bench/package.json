@@ -1,5 +1,5 @@
 {
-  "name": "@onerecall/bench",
+  "name": "@rulerecall/bench",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -12,7 +12,7 @@
     "lint": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@onerecall/meko-client": "workspace:*",
+    "@rulerecall/meko-client": "workspace:*",
     "postgres": "^4.2.0"
   },
   "devDependencies": {

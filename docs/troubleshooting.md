@@ -4,7 +4,7 @@
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `EALLOWGIT` from npm | npm 12 refuses git packages by default | Add `--allow-git=all` |
+| `EALLOWGIT` from npm | npm 12 refuses git packages by default | Use `npx rulerecall`, or add `--allow-git=all` to run from GitHub |
 | `Set MEKO_API_KEY` | The key is not in this terminal | Export it and try again |
 | `Meko refused the API key (401)` | Wrong or expired key | Create a new one in Meko Cloud |
 | `init` did not create a datapack | `--datapack`, an existing agent file or `MEKO_DATAPACK_ID` already gave an id | Unset the variable, or remove the Meko section from the agent files |

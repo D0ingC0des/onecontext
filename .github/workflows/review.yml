@@ -1,4 +1,4 @@
-name: onerecall-review
+name: rulerecall-review
 on:
   pull_request:
     types: [opened, synchronize, reopened]

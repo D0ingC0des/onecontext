@@ -1,12 +1,12 @@
 {
-  "name": "onerecall",
+  "name": "rulerecall",
   "private": true,
   "packageManager": "pnpm@12.18.0",
   "engines": {
     "node": ">=20.18.1"
   },
   "bin": {
-    "onerecall": "packages/cli/bin/onerecall.mjs"
+    "rulerecall": "packages/cli/bin/rulerecall.mjs"
   },
   "scripts": {
     "lint": "pnpm -r lint",

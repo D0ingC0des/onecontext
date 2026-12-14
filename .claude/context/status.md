@@ -1,12 +1,12 @@
-# OneRecall: project status and working notes
+# RuleRecall: project status and working notes
 
 Last updated: 2026-12-14. Public documentation is in `docs/`; this file holds working notes. Next: January runs, video, submission.
 
 ## Where things are
 - **Repo:** pnpm monorepo, with `apps/taskapi` (demo API with rules R01–R08), `apps/dashboard` (benchmark page), `packages/meko-client`, `packages/review-agent` and `packages/bench`.
-- **Dashboard:** https://onerecall.vercel.app. The Vercel project root is `apps/dashboard`.
+- **Dashboard:** https://rulerecall.vercel.app. The Vercel project root is `apps/dashboard`.
 - **Data:** Supabase schema `onecontext`, read through the restricted role `onecontext_app` (env `DATABASE_URL`, pooler in transaction mode).
-- **Meko:** datapack `onerecall-taskapi`. The free plan's quota is lifetime (1000 context searches), so spend searches only on real work.
+- **Meko:** datapack `rulerecall-taskapi`. The free plan's quota is lifetime (1000 context searches), so spend searches only on real work.
 
 ## Dashboard architecture (PRs #7–#13)
 - `pnpm build` runs these steps in order:
@@ -53,12 +53,12 @@ Last updated: 2026-12-14. Public documentation is in `docs/`; this file holds wo
 - **Submission:** by 2027-01-16, then add the video and People's choice voting links to the dashboard.
 
 ## CLI (PRs #20–#22)
-- `npx --allow-git=all github:D0ingC0des/onerecall init` creates the datapack (or takes `--datapack <id>`) and writes CLAUDE.md, AGENTS.md, `context/`, `.mcp.json` and `.codex/config.toml` (key from the environment). It never overwrites anything.
+- `npx rulerecall init` creates the datapack (or takes `--datapack <id>`) and writes CLAUDE.md, AGENTS.md, `context/`, `.mcp.json` and `.codex/config.toml` (key from the environment). It never overwrites anything.
 - `upload` runs `packages/cli/src/upload.mjs` (`scripts/upload-context.mjs` only imports it) from the caller's directory and finds the datapack id in the agent files.
-- npm 12 refuses git packages by default (EALLOWGIT), hence `--allow-git=all`. The flag goes away once the CLI is published to npm (William's decision).
-- **npm package ready, not published:** `packages/cli` as `onerecall` (free on 2026-12-14).
-- **Renamed on 2026-12-14** from OneContext, because `onecontext` on npm and one-context.com belong to another product for Claude and Codex. The Meko datapacks were renamed too. The DB schema and role, agent ids (`*:onecontext`) and the review comment marker keep the old name on purpose: stored data depends on them.
-- **To publish:** `npm login`, then `npm publish` inside `packages/cli`; after that, switch the README, `docs/` and the video script to `npx onerecall`.
+- npm 12 refuses git packages by default (EALLOWGIT), so running from GitHub needs `--allow-git=all`. From npm it does not.
+- **On npm since 2026-12-14:** `rulerecall` 0.1.0, from `packages/cli`, under the account `inovatechwebia`.
+- **Names:** OneContext until 2026-12-14, then OneRecall for a few hours, now RuleRecall. `onecontext` on npm and one-context.com belong to another product for Claude and Codex, and OneRecall® is a drug-recall product by Inmar. The Meko datapacks were renamed too. The DB schema and role, agent ids (`*:onecontext`) and the review comment marker keep the first name on purpose: stored data depends on them.
+- **To publish a new version:** raise it in `packages/cli/package.json`, then `npm publish` there, in an interactive terminal (npm requires two-factor confirmation).
 - Datapack creation uses the MCP tool `datapack_create` over plain fetch (`packages/cli/src/meko.mjs`). Meko requires a `conversation_id` but accepts a fresh UUID. Datapack names are unique across all of Meko, hence the random suffix. Never retried. Each real run creates a datapack: delete it after testing.
 - Codex ignores `.codex/config.toml` until the user trusts the folder.
 - The package has zero dependencies and uses `node:test`. It does not show up in pnpm-lock, and `--frozen-lockfile` passes.

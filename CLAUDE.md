@@ -1,11 +1,11 @@
-# OneRecall: instructions for Claude Code
+# RuleRecall: instructions for Claude Code
 
 ## Team memory (Meko)
 
 This project's coding standards, architecture decisions and learnings live in ONE shared Meko datapack, used by
 every coding agent on the team. Do not copy rules into this file; read them from Meko.
 
-- Datapack id: `d6065d5f-c144-41a4-aef2-62a1b6f9e641` (onerecall-taskapi)
+- Datapack id: `d6065d5f-c144-41a4-aef2-62a1b6f9e641` (rulerecall-taskapi)
 - Your agent_id: `claude_code:onecontext`
 
 ### Protocol

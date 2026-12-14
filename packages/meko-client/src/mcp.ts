@@ -53,9 +53,9 @@ export class MekoClient {
   /** Connect to Meko Cloud over Streamable HTTP with a bearer API key. */
   static async connect(opts: Omit<MekoClientOptions, 'caller'> & { apiKey: string; url?: string }): Promise<MekoClient & { close(): Promise<void> }> {
     const transport = new StreamableHTTPClientTransport(new URL(opts.url ?? 'https://mcp.mekodata.ai/mcp'), {
-      requestInit: { headers: { Authorization: `Bearer ${opts.apiKey}`, 'User-Agent': 'onerecall/0.1' } },
+      requestInit: { headers: { Authorization: `Bearer ${opts.apiKey}`, 'User-Agent': 'rulerecall/0.1' } },
     });
-    const client = new Client({ name: 'onerecall', version: '0.1.0' });
+    const client = new Client({ name: 'rulerecall', version: '0.1.0' });
     await client.connect(transport);
     const meko = new MekoClient({ ...opts, caller: client });
     return Object.assign(meko, { close: (): Promise<void> => client.close() });

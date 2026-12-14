@@ -1,11 +1,37 @@
 {
-  "name": "@onecontext/cli",
+  "name": "onecontext-meko",
   "version": "0.1.0",
-  "private": true,
+  "description": "One shared Meko memory for every coding agent: sets up Claude Code and Codex in your repository.",
+  "keywords": [
+    "meko",
+    "mcp",
+    "claude-code",
+    "codex",
+    "coding-agents",
+    "memory"
+  ],
+  "homepage": "https://github.com/D0ingC0des/onecontext#readme",
+  "bugs": "https://github.com/D0ingC0des/onecontext/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/D0ingC0des/onecontext.git",
+    "directory": "packages/cli"
+  },
+  "license": "MIT",
+  "author": "William Rodrigo Vaz Nunes",
   "type": "module",
-  "bin": { "onecontext": "bin/onecontext.mjs" },
+  "engines": {
+    "node": ">=20.18.1"
+  },
+  "bin": {
+    "onecontext-meko": "bin/onecontext.mjs"
+  },
+  "files": [
+    "bin",
+    "src"
+  ],
   "scripts": {
-    "test": "node --test test/init.test.mjs test/faq.test.mjs test/meko.test.mjs",
-    "lint": "node --check bin/onecontext.mjs && node --check src/init.mjs && node --check src/meko.mjs"
+    "test": "node --test test/init.test.mjs test/faq.test.mjs test/meko.test.mjs test/package.test.mjs",
+    "lint": "node --check bin/onecontext.mjs && node --check src/init.mjs && node --check src/meko.mjs && node --check src/upload.mjs"
   }
 }

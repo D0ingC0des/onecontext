@@ -1,0 +1,86 @@
+# Development
+
+## Setup
+
+You need pnpm 12 and Node 20.18.1 or later. CI uses Node 22, and the dashboard's snapshot scripts need a version that runs
+TypeScript directly, such as 24.
+
+```bash
+git clone https://github.com/D0ingC0des/onerecall.git
+cd onerecall
+pnpm install
+pnpm lint
+pnpm test
+```
+
+Lint and tests need no keys or database.
+
+## Environment variables
+
+`.env.example` lists the main ones. **The scripts do not load `.env` by themselves**, so export the variables or use your own loader.
+
+| Variable | Used by |
+|---|---|
+| `MEKO_API_KEY` | CLI, review agent, benchmark, memory timeline, both agents |
+| `MEKO_DATAPACK_ID` | CLI, review agent, benchmark, memory timeline |
+| `MEKO_API_URL` | `upload` only. Default `https://api.mekodata.ai/api/v1` |
+| `ANTHROPIC_API_KEY` | Review agent, benchmark |
+| `DATABASE_URL` | TaskAPI, benchmark, dashboard |
+| `PORT` | TaskAPI. Default 8787 |
+
+Options for a single part are on its own page: [review agent](review-agent.md#run-it) and [benchmark](benchmark.md#run-it).
+
+If you keep `MEKO_DATAPACK_ID` exported, `init` uses that datapack in new repositories instead of creating one.
+
+## Commands
+
+| Command | Where | Effect |
+|---|---|---|
+| `pnpm lint`, `pnpm test`, `pnpm build` | root | Runs it in every package that has it |
+| `node scripts/upload-context.mjs` | root | Uploads `context/` to the datapack |
+| `pnpm smoke` | `packages/meko-client` | Calls the real Meko service. May use quota |
+| `pnpm review`, `pnpm learnings` | `packages/review-agent` | [Reviews](review-agent.md) |
+| `pnpm bench`, `pnpm realworld` | `packages/bench` | [Benchmark](benchmark.md) |
+
+## Database
+
+Postgres on Supabase, schema `onecontext`. Migrations are in `supabase/migrations`, in order of file name.
+
+| Tables | Content |
+|---|---|
+| `projects`, `tasks`, `comments` | TaskAPI. `comments` is there for benchmark task T01 |
+| `bench_tasks`, `bench_runs`, `rule_violations` | Benchmark |
+| `reviews`, `learnings_log` | Meant for review history. No code in this repository writes to them yet |
+| `v_bench_summary` | View with averages per agent and mode |
+
+The apps connect with `onecontext_app`, a role limited to this schema. The migrations grant it some rights but do not create it, so a
+new database needs that role, its policies and its remaining rights set up first. Use `prepare: false` behind Supabase's
+transaction pooler.
+
+## CI
+
+| Workflow | When | What |
+|---|---|---|
+| `ci.yml` | Pull requests and pushes to `main` | Lint and tests |
+| `review.yml` | Pull requests that change `apps/taskapi/**` | Review against the team memory |
+| `memory-snapshot.yml` | Every 6 hours, or by hand | Refreshes the dashboard's timeline |
+
+GitHub secrets: `MEKO_API_KEY` and `ANTHROPIC_API_KEY`.
+
+## Contributing
+
+1. Branch from an up-to-date `main`.
+2. Follow the rules in [`context/STYLE_GUIDE.md`](../context/STYLE_GUIDE.md). Agents get them from the datapack.
+3. Add tests for new behaviour.
+4. Run `pnpm lint` and `pnpm test`.
+5. Open a pull request and merge once the `test` check passes.
+6. If `context/` changed, upload it after the merge.
+
+## Publishing the CLI
+
+Not published yet. When it is time:
+
+1. Set the version in `packages/cli/package.json`.
+2. Run `npm publish --dry-run` inside `packages/cli` and read the file list.
+3. Run `npm login`, then `npm publish`.
+4. Replace the GitHub command with `npx onerecall` in the README and in `docs/`.

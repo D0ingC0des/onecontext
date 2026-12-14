@@ -39,7 +39,7 @@ test('never touches a file that already has the Meko section, nor an existing co
 });
 
 test('apply writes to disk and a second run changes nothing', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'onecontext-'));
+  const dir = mkdtempSync(join(tmpdir(), 'onerecall-'));
   writeFileSync(join(dir, 'CLAUDE.md'), '# Existing\n');
   apply(plan({ cwd: dir, datapackId: DP }).steps);
   const first = readFileSync(join(dir, 'CLAUDE.md'), 'utf8');

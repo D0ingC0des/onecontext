@@ -1,5 +1,5 @@
 // Reviews a pull request diff against the team memory stored in Meko.
-import type { ContextSearchResult } from '@onecontext/meko-client';
+import type { ContextSearchResult } from '@onerecall/meko-client';
 
 export const RULE_IDS = ['R01', 'R02', 'R03', 'R04', 'R05', 'R06', 'R07', 'R08'] as const;
 export type RuleId = (typeof RULE_IDS)[number];
@@ -75,7 +75,7 @@ export function missingTestsViolation(diff: string): Violation | null {
   };
 }
 
-export const SYSTEM_PROMPT = `You are the code reviewer for the OneContext TaskAPI team.
+export const SYSTEM_PROMPT = `You are the code reviewer for the OneRecall TaskAPI team.
 You review a pull request diff ONLY against the team standards and decisions given to you from the team memory.
 Rules have ids R01-R08. Report a violation only when an added line (+) breaks a rule you were given.
 Never invent rules. Cite the ADR id or memory you relied on in memory_ref.
@@ -110,7 +110,7 @@ export async function review(diff: string, deps: ReviewDeps): Promise<ReviewOutp
 export const COMMENT_MARKER = '<!-- onecontext-review -->';
 
 export function formatComment(out: ReviewOutput): string {
-  const head = out.verdict === 'approve' ? '✅ **OneContext review: approved**' : `❌ **OneContext review: ${out.violations.length} violation(s) of team standards**`;
+  const head = out.verdict === 'approve' ? '✅ **OneRecall review: approved**' : `❌ **OneRecall review: ${out.violations.length} violation(s) of team standards**`;
   const rows = out.violations.map((v) => `| ${v.rule_id} | \`${v.file}${v.line ? `:${v.line}` : ''}\` | ${v.detail.replace(/\|/g, '\\|')} | ${v.memory_ref} |`);
   const table = rows.length ? `\n\n| Rule | Where | Problem | Source |\n|---|---|---|---|\n${rows.join('\n')}` : '';
   const sources = out.memoriesUsed.slice(0, 6).map((m) => `- ${m.kind}: ${m.text.replace(/\s+/g, ' ')}`).join('\n');

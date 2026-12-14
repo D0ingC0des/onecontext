@@ -1,4 +1,4 @@
-# OneContext: instructions for Codex
+# OneRecall: instructions for Codex
 
 ## Team memory (Meko)
 

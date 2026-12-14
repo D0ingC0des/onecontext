@@ -1,4 +1,4 @@
-name: onecontext-review
+name: onerecall-review
 on:
   pull_request:
     types: [opened, synchronize, reopened]

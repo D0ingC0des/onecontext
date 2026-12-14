@@ -19,7 +19,7 @@ export function parseMcpResponse(text) {
 
 /** Names are unique across all of Meko, not per account, so the project name alone would collide. */
 export function datapackName(project, suffix = randomUUID().slice(0, 6)) {
-  return `onecontext-${project}-${suffix}`;
+  return `onerecall-${project}-${suffix}`;
 }
 
 /** Creates the datapack and returns { id, name }. Never retried: a lost answer could leave a second datapack behind. */
@@ -27,7 +27,7 @@ export async function createDatapack({ apiKey, project, fetchImpl = fetch, name 
   const res = await fetchImpl(MCP_URL, {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${apiKey}`, 'User-Agent': 'onecontext/0.1',
+      Authorization: `Bearer ${apiKey}`, 'User-Agent': 'onerecall/0.1',
       'Content-Type': 'application/json', Accept: 'application/json, text/event-stream',
     },
     body: JSON.stringify({

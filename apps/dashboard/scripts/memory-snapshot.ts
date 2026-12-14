@@ -19,7 +19,7 @@ async function pages(datapack: string, path: string, field: 'memories' | 'promot
   const out: RawMemory[] = [];
   for (let page = 1; page <= 20; page++) {
     const res = await fetch(`${BASE}${path}&datapack_id=${datapack}&page=${page}&page_size=100`, {
-      headers: { Authorization: `Bearer ${key}`, 'User-Agent': 'onecontext/0.1' },
+      headers: { Authorization: `Bearer ${key}`, 'User-Agent': 'onerecall/0.1' },
     });
     if (!res.ok) throw new Error(`Meko ${path}: ${res.status}`);
     const body = (await res.json()) as { data?: Record<string, unknown> };

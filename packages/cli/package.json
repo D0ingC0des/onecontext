@@ -1,5 +1,5 @@
 {
-  "name": "onecontext-meko",
+  "name": "onerecall",
   "version": "0.1.0",
   "description": "One shared Meko memory for every coding agent: sets up Claude Code and Codex in your repository.",
   "keywords": [
@@ -10,11 +10,11 @@
     "coding-agents",
     "memory"
   ],
-  "homepage": "https://github.com/D0ingC0des/onecontext#readme",
-  "bugs": "https://github.com/D0ingC0des/onecontext/issues",
+  "homepage": "https://github.com/D0ingC0des/onerecall#readme",
+  "bugs": "https://github.com/D0ingC0des/onerecall/issues",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/D0ingC0des/onecontext.git",
+    "url": "git+https://github.com/D0ingC0des/onerecall.git",
     "directory": "packages/cli"
   },
   "license": "MIT",
@@ -24,7 +24,7 @@
     "node": ">=20.18.1"
   },
   "bin": {
-    "onecontext-meko": "bin/onecontext.mjs"
+    "onerecall": "bin/onerecall.mjs"
   },
   "files": [
     "bin",
@@ -32,6 +32,6 @@
   ],
   "scripts": {
     "test": "node --test test/init.test.mjs test/faq.test.mjs test/meko.test.mjs test/package.test.mjs",
-    "lint": "node --check bin/onecontext.mjs && node --check src/init.mjs && node --check src/meko.mjs && node --check src/upload.mjs"
+    "lint": "node --check bin/onerecall.mjs && node --check src/init.mjs && node --check src/meko.mjs && node --check src/upload.mjs"
   }
 }

@@ -1,4 +1,4 @@
-# OneContext: instructions for Claude Code
+# OneRecall: instructions for Claude Code
 
 ## Team memory (Meko)
 

@@ -2,7 +2,7 @@
 // REVIEW_LLM=claude-cli runs the model through Claude Code headless instead of the API.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { MekoClient } from '@onecontext/meko-client';
+import { MekoClient } from '@onerecall/meko-client';
 import { claudeCliLlm } from './claude-cli-llm.js';
 import { claudeLlm } from './llm.js';
 import { COMMENT_MARKER, formatComment, review } from './review.js';

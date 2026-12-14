@@ -1,0 +1,74 @@
+# Meko integration
+
+## Datapacks in this project
+
+| Datapack | Used by | Contents |
+|---|---|---|
+| `onecontext-taskapi` | Agents and reviews in this repository | Style guide, conventions, 8 ADRs, checklist, FAQ, team memories |
+| `onecontext-ofetch-realworld` | ofetch benchmark | Seven conventions (F01–F07) and their ADRs |
+
+## Features used
+
+| Feature | Where | Purpose |
+|---|---|---|
+| `datapack_create` | `init` | Creates the workspace |
+| Knowledge base | `upload` | Holds the standards |
+| `context_search` | Agents, review agent | One call across documents, memories and conversations |
+| `memory_add` | Agents, learnings CLI | Saves decisions and corrections |
+| Promote or keep private | Learnings CLI | A person decides what is shared |
+| `conversation_create` | Every session | Groups calls and makes sessions traceable |
+| `track_token_usage` | Agents, review agent | Token cost per conversation |
+| `artifact_put` | Review agent | Stores each review report whole |
+| `memory_get_all`, `memory_delete_by_id` | Benchmark | Removes what a run wrote |
+| Self-learning | By hand | Finds weak searches and replays them after a fix |
+
+## Connection
+
+- MCP: `https://mcp.mekodata.ai/mcp`, over Streamable HTTP
+- REST: `https://api.mekodata.ai/api/v1`
+- Both take `Authorization: Bearer <MEKO_API_KEY>`
+
+`packages/meko-client` wraps both. `MekoClient` covers the MCP tools and `MekoRest` the learnings review.
+
+## Agent ids
+
+Meko files memories under the exact `agent_id`. The format here is `<client>:<project>`, for example `claude_code:my-api`.
+Changing it hides earlier memories from lookups that filter by the new id, which is why this repository keeps `:onecontext`.
+
+## Limits
+
+The Free plan's quota is **for life, not per month**. `QuotaGuard` counts calls in `.meko-usage.json`, in the folder the command
+runs from, and stops at 80%:
+
+| Call | Free limit | Guard stops at |
+|---|---|---|
+| `context_search`, `memory_search`, `knowledgebase_search` | 1,000 each | 800 |
+| `memory_add` | 10,000 | 8,000 |
+| Conversation turns | 1,000 | 800 |
+
+The guard only counts calls made through `meko-client` from that folder. Claude Code and Codex spend the same quota without being
+counted, so check the Meko portal before a large run.
+
+The rate limit is 60 requests per minute with a burst of 10. The client waits its turn and retries rate-limit errors with growing pauses.
+
+## Behaviour worth knowing
+
+Observed in December 2026:
+
+- Datapack tools require a `conversation_id`. A freshly generated UUID is accepted.
+- `conversation_create` answers HTTP 500 without a `title`, so the protocol asks for one.
+- Datapack names are unique across the platform.
+- Uploading a changed file creates a new document and keeps the old one. `upload` deletes the old versions.
+- Tool errors can arrive inside an HTTP 200 answer. Check the payload, not only the status.
+- The REST list of learnings names the text `data`, while MCP names it `memory`. The client always returns `memory`.
+- Deleting a memory through REST answers 401 with an API key. MCP works.
+
+## Improving searches
+
+1. Look at `selflearning_status`, then `selflearning_query_log`.
+2. Work out why a search scored low. Often the question was too broad.
+3. Change the guide and run `upload`.
+4. Replay the search with `selflearning_verify`. It uses one search from the quota.
+
+Compare a single search before and after. The portal's overall figure is an average over weeks and moves slowly. See
+[Writing standards](writing-standards.md).

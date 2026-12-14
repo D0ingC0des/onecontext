@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { apply, MARKER, mcpJsonStep, plan, slug } from '../src/init.mjs';
+import { apply, CODEX_SERVER, codexConfigStep, findDatapackId, MARKER, mcpJsonStep, plan, slug } from '../src/init.mjs';
 
 const fake = (files) => (p) => files[p] ?? null;
 const DP = 'dp-123';
@@ -16,7 +16,7 @@ test('slug makes a safe agent_id segment', () => {
 test('creates both agent files and a context skeleton in an empty repo', () => {
   const { name, steps } = plan({ cwd: '/r/my-api', datapackId: DP, read: fake({}) });
   assert.equal(name, 'my-api');
-  assert.deepEqual(steps.map((s) => s.action), ['create', 'create', 'create', 'create', 'create']);
+  assert.deepEqual(steps.map((s) => s.action), Array(6).fill('create'));
   const claude = steps.find((s) => s.path.endsWith('CLAUDE.md')).content;
   assert.match(claude, /`claude_code:my-api`/);
   assert.match(claude, /`dp-123`/);
@@ -46,6 +46,7 @@ test('apply writes to disk and a second run changes nothing', () => {
   assert.ok(first.includes(MARKER));
   const again = plan({ cwd: dir, datapackId: DP }).steps;
   assert.ok(again.every((s) => s.action === 'skip'));
+  assert.equal(findDatapackId({ cwd: dir }), DP);
 });
 
 test('.mcp.json: created with the key as a variable, merged into an existing file, skipped when present', () => {
@@ -56,4 +57,18 @@ test('.mcp.json: created with the key as a variable, merged into an existing fil
   assert.deepEqual(Object.keys(merged.mcpServers), ['other', 'meko']);
   assert.equal(mcpJsonStep('/r/.mcp.json', JSON.stringify({ mcpServers: { meko: {} } })).action, 'skip');
   assert.equal(mcpJsonStep('/r/.mcp.json', '{ broken').action, 'skip');
+});
+
+test('.codex/config.toml: created, appended to existing settings, skipped when present', () => {
+  assert.equal(codexConfigStep('/r/c', null).content, CODEX_SERVER);
+  assert.equal(codexConfigStep('/r/c', 'model = "x"\n').content, `model = "x"\n\n${CODEX_SERVER}`);
+  assert.equal(codexConfigStep('/r/c', CODEX_SERVER).action, 'skip');
+  assert.match(CODEX_SERVER, /bearer_token_env_var = "MEKO_API_KEY"/);
+});
+
+test('findDatapackId ignores files without the Meko section and falls back to AGENTS.md', () => {
+  const other = { [join('/r', 'CLAUDE.md')]: '# Mine\n- Datapack id: `not-ours`\n' };
+  assert.equal(findDatapackId({ cwd: '/r', read: fake(other) }), null);
+  const both = { ...other, [join('/r', 'AGENTS.md')]: `${MARKER}\n- Datapack id: \`dp-9\`\n` };
+  assert.equal(findDatapackId({ cwd: '/r', read: fake(both) }), 'dp-9');
 });

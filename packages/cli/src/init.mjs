@@ -64,11 +64,13 @@ What the team does, in one or two sentences.
 What becomes easier, what becomes harder, how it is checked (lint rule, test, review).
 `;
 
+const readOrNull = (p) => (existsSync(p) ? readFileSync(p, 'utf8') : null);
+
 /**
  * Decides what to write. Never overwrites: an existing agent file without the Meko section gets it appended,
  * one that already has it is left alone, and an existing context/ folder is kept as is.
  */
-export function plan({ cwd, datapackId, project, read = (p) => (existsSync(p) ? readFileSync(p, 'utf8') : null) }) {
+export function plan({ cwd, datapackId, project, read = readOrNull }) {
   const name = slug(project ?? basename(cwd));
   const steps = [];
   for (const a of AGENT_FILES) {
@@ -84,6 +86,8 @@ export function plan({ cwd, datapackId, project, read = (p) => (existsSync(p) ? 
     steps.push({ path: join(cwd, 'context', 'adr', 'ADR-001-template.md'), action: 'create', content: ADR_TEMPLATE });
   } else steps.push({ path: join(cwd, 'context'), action: 'skip', reason: 'context/STYLE_GUIDE.md already exists' });
   steps.push(mcpJsonStep(join(cwd, '.mcp.json'), read(join(cwd, '.mcp.json'))));
+  const codexPath = join(cwd, '.codex', 'config.toml');
+  steps.push(codexConfigStep(codexPath, read(codexPath)));
   return { name, steps };
 }
 
@@ -101,6 +105,28 @@ export function mcpJsonStep(path, current) {
 ` };
 }
 
+/** Codex reads a project .codex/config.toml once the user trusts the folder. Only the variable's name is written. */
+export const CODEX_SERVER = `[mcp_servers.meko]
+url = "${MEKO_SERVER.url}"
+bearer_token_env_var = "MEKO_API_KEY"
+`;
+
+export function codexConfigStep(path, current) {
+  if (current === null) return { path, action: 'create', content: CODEX_SERVER };
+  if (/^\s*\[\s*mcp_servers\s*\.\s*["']?meko["']?\s*\]/m.test(current)) return { path, action: 'skip', reason: 'already has a meko server' };
+  return { path, action: 'append', content: `${current.replace(/\s*$/, '')}\n\n${CODEX_SERVER}`.trimStart() };
+}
+
+/** The datapack id a previous init wrote in the agent files, so a second run never creates another datapack. */
+export function findDatapackId({ cwd, read = readOrNull }) {
+  for (const a of AGENT_FILES) {
+    const text = read(join(cwd, a.file));
+    const id = text?.includes(MARKER) ? text.slice(text.indexOf(MARKER)).match(/Datapack id: `([^`]+)`/)?.[1] : undefined;
+    if (id) return id;
+  }
+  return null;
+}
+
 export function apply(steps) {
   for (const s of steps) {
     if (s.action === 'skip') continue;
@@ -109,11 +135,11 @@ export function apply(steps) {
   }
 }
 
-export function nextSteps(datapackId) {
+export function nextSteps() {
   return `Next steps:
   1. Write your standards in context/ (one rule per row in STYLE_GUIDE.md, one ADR per decision).
-  2. Upload them:   MEKO_API_KEY=... MEKO_DATAPACK_ID=${datapackId} npx --allow-git=all github:D0ingC0des/onecontext upload
-  3. Claude Code connects through .mcp.json (export MEKO_API_KEY first; approve the server once).
-     Codex: codex mcp add meko --url https://mcp.mekodata.ai/mcp --bearer-token-env-var MEKO_API_KEY
-  4. Commit CLAUDE.md, AGENTS.md, .mcp.json and context/ (no key is written to any of them).`;
+  2. Upload them:   npx --allow-git=all github:D0ingC0des/onecontext upload
+  3. Open Claude Code or Codex here with MEKO_API_KEY exported. Claude Code asks once to approve the server
+     (.mcp.json); Codex asks once to trust the folder (.codex/config.toml).
+  4. Commit CLAUDE.md, AGENTS.md, .mcp.json, .codex/config.toml and context/ (no key is written to any of them).`;
 }

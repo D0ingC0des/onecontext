@@ -38,7 +38,8 @@ pnpm review --pr 12 --dry      # prints instead of posting
 ## In CI
 
 `.github/workflows/review.yml` runs only when `apps/taskapi/**` or the reviewer itself (`packages/review-agent/**`) changes. Reviews of other folders spent searches that could not match
-any rule. The job is advisory for now: `continue-on-error` keeps it from blocking a merge.
+any rule. The check fails when the review asks for changes
+(`REVIEW_FAIL_ON_VIOLATION=1`) or when the job itself breaks. It is skipped on pull requests from forks, which get no secrets.
 
 ## Learnings
 

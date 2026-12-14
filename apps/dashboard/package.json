@@ -1,6 +1,6 @@
 {
   "name": "@rulerecall/dashboard",
-  "version": "1.103",
+  "version": "1.105",
   "private": true,
   "type": "module",
   "scripts": {

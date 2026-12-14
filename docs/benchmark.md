@@ -14,7 +14,7 @@ The question: does a shared memory make agents follow rules they cannot guess, a
 Read these with care:
 
 - **They are few.** Two tasks, one run per task, mode and model.
-- **Meko costs more.** On Claude, about 1.4 to 2.5 times per task. Codex reports no dollar cost.
+- **Meko costs more.** On Claude, about 1.4 to 2.8 times per task. Codex reports no dollar cost.
 - **Following the rules is not the same as working code.** In the hook task with Meko, Codex passed every rule check but the
   project's tests and type check failed. Haiku left one type error.
 - **Guessable rules show no gain.** On TaskAPI's T04, both modes had zero violations.

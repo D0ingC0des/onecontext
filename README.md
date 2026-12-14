@@ -22,7 +22,7 @@ conventions. Hidden checks then tested whether the code followed them.
 | | Without Meko | With Meko |
 |---|---|---|
 | **Team rules followed** (Sonnet 5.5, Haiku 5.5 and Codex) | 3 of 15 checks | **15 of 15** |
-| **Cost per task** (Claude) | Lower | About 1.4× to 2.5× higher |
+| **Cost per task** (Claude) | Lower | About 1.4× to 2.8× higher |
 
 These are first results, not a statistic: two tasks, one run per task, mode and model. Memory costs more per task. What it buys is
 following rules that no agent can guess. The full benchmark (10 tasks × 2 modes × 2 agents) runs in January.

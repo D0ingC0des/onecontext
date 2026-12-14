@@ -27,7 +27,7 @@ Last updated: 2026-12-14. Public documentation is in `docs/`; this file holds wo
 - `ci.yml`: lint and test.
 - `review.yml`:
   - runs **only for `apps/taskapi/**`** (PR #14) and for `packages/review-agent/**`, so a reviewer change is tested by itself;
-  - still uses `continue-on-error`: the job is advisory;
+  - fails the check on a broken rule (`REVIEW_FAIL_ON_VIOLATION=1`) or a job error, and skips forks (no secrets). `main` has no branch protection, so GitHub does not lock the merge button;
   - asks for structured outputs (`output_config.format`). A forced `tool_choice` returns 400 on Sonnet 5.5, and that is what kept the job red.
 - **Why the path filter:** reviews on dashboard and docs PRs ran Meko searches that could not match anything. They dragged the datapack's context-quality metrics down to 5% high, 70% mid and 25% low, and spent lifetime quota.
 - **Deploys:** after a merge, check production. Once, Vercel did not start the production deploy (PR #11) and it had to be triggered by hand.
@@ -47,7 +47,7 @@ Last updated: 2026-12-14. Public documentation is in `docs/`; this file holds wo
 - **Full run:** scheduled for 2027-01-13/14, with 10 tasks × 2 modes × 2 agents.
 
 ## Open items
-- **Anthropic credits:** bought 2026-12-11 (about $5); another top-up is planned for January, before the full run. The first green review was on PR #47 (2026-12-14), so `continue-on-error` can now be removed from `review.yml`.
+- **Anthropic credits:** bought 2026-12-11 (about $5); another top-up is planned for January, before the full run.
 - **Review agent R08:** fixed in PR #18 with a deterministic check (a route added without a change in `apps/taskapi/test`), so it no longer depends on the model.
 - **Video and presentation:** 2027-01-14 to 01-16. Keep the pending Meko memory unpromoted, so it can be promoted live in the video.
 - **Submission:** by 2027-01-16, then add the video and People's choice voting links to the dashboard.

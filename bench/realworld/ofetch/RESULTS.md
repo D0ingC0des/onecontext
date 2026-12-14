@@ -55,7 +55,7 @@ The 6 runs are in `results/invalid-t3-prompt-leak.jsonl`.
 
 - **Meko's value is following rules the agent cannot guess**: on ofetch, 10/10 against 2/10 for Claude (Sonnet and Haiku) and
   5/5 against 1/5 for Codex.
-- **It costs more per task, not less**: about 1.4× to 2.5× here. The protocol adds turns, and each Meko result is re-read from the
+- **It costs more per task, not less**: about 1.4× to 2.8× here. The protocol adds turns, and each Meko result is re-read from the
   prompt cache on every later turn. The dashboard therefore leads with rules followed, shows cost next to it, and counts fresh
   tokens (cache reads, billed at ~10%, are kept apart).
 - **Haiku is in the measurement** so the result is not tied to one model. Same pattern: without Meko it misses the team rules; with

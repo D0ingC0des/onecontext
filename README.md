@@ -106,26 +106,29 @@ Eight rules, each with an ADR and, where possible, an automatic check:
 
 ## Use it in your repository
 
-**Before you start:** a free [Meko Cloud](https://mekodata.ai) account, one datapack created there (its id goes in
-`--datapack`) and your Meko API key.
+**Before you start:** a free [Meko Cloud](https://mekodata.ai) account, and your API key exported as
+`MEKO_API_KEY`.
 
 One command (the `--allow-git=all` flag is needed only until the CLI is on the npm registry, because npm 12 refuses
 packages fetched from git by default):
 
 ```bash
-npx --allow-git=all github:D0ingC0des/onecontext init --datapack <your-meko-datapack-id>
+npx --allow-git=all github:D0ingC0des/onecontext init
 ```
 
-It writes `CLAUDE.md`, `AGENTS.md`, a `context/` skeleton for your standards and a `.mcp.json` for Claude Code.
+It creates the Meko datapack, writes `CLAUDE.md`, `AGENTS.md` and a `context/` skeleton for your standards, and connects
+Claude Code (`.mcp.json`) and Codex (`.codex/config.toml`). To use a datapack you already have, add `--datapack <id>`.
+Each agent asks for your OK once: Claude Code to approve the server, Codex to trust the folder.
 
-- **It never overwrites.** An existing agent file gets the Meko section appended, and a second run changes nothing.
-- **No key is ever committed.** `.mcp.json` reads `${MEKO_API_KEY}` from your environment.
-- **`--dry-run` shows the plan first.**
+- **It never overwrites.** An existing agent file gets the Meko section appended, and a second run changes nothing
+  and reuses the same datapack.
+- **No key is ever committed.** Both config files only name `MEKO_API_KEY`, read from your environment.
+- **`--dry-run` shows the plan first**, without creating or writing anything.
 
 Write your standards in `context/`, then upload them:
 
 ```bash
-MEKO_API_KEY=... MEKO_DATAPACK_ID=... npx --allow-git=all github:D0ingC0des/onecontext upload
+npx --allow-git=all github:D0ingC0des/onecontext upload
 ```
 
 Then open Claude Code or Codex in the repository: both read the same standards from the datapack.

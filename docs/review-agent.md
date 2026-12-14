@@ -37,7 +37,7 @@ pnpm review --pr 12 --dry      # prints instead of posting
 
 ## In CI
 
-`.github/workflows/review.yml` runs only when `apps/taskapi/**` changes. Reviews of other folders spent searches that could not match
+`.github/workflows/review.yml` runs only when `apps/taskapi/**` or the reviewer itself (`packages/review-agent/**`) changes. Reviews of other folders spent searches that could not match
 any rule. The job is advisory for now: `continue-on-error` keeps it from blocking a merge.
 
 ## Learnings

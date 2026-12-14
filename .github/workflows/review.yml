@@ -4,14 +4,15 @@ on:
     types: [opened, synchronize, reopened]
     # The team rules (R01-R08) cover the API. Reviewing dashboard or docs changes only spent Meko searches
     # that had nothing to match, which lowered the datapack's context-quality metrics.
-    paths: ['apps/taskapi/**']
+    # The reviewer's own code is included so a change to it is exercised before merging.
+    paths: ['apps/taskapi/**', 'packages/review-agent/**']
 permissions:
   contents: read
   pull-requests: write
 jobs:
   review:
     runs-on: ubuntu-latest
-    # Advisory until the Anthropic API account has credits; never blocks the merge on its own.
+    # Advisory: never blocks the merge on its own.
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4

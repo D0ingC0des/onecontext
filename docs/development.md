@@ -62,7 +62,7 @@ transaction pooler.
 | Workflow | When | What |
 |---|---|---|
 | `ci.yml` | Pull requests and pushes to `main` | Lint and tests |
-| `review.yml` | Pull requests that change `apps/taskapi/**` | Review against the team memory |
+| `review.yml` | Pull requests that change `apps/taskapi/**` or `packages/review-agent/**` | Review against the team memory |
 | `memory-snapshot.yml` | Every 6 hours, or by hand | Refreshes the dashboard's timeline |
 
 GitHub secrets: `MEKO_API_KEY` and `ANTHROPIC_API_KEY`.

@@ -26,8 +26,9 @@ Last updated: 2026-12-14. Public documentation is in `docs/`; this file holds wo
 ## CI
 - `ci.yml`: lint and test.
 - `review.yml`:
-  - runs **only for `apps/taskapi/**`** (PR #14);
-  - still uses `continue-on-error` until the Anthropic account has credits.
+  - runs **only for `apps/taskapi/**`** (PR #14) and for `packages/review-agent/**`, so a reviewer change is tested by itself;
+  - still uses `continue-on-error`: the job is advisory;
+  - asks for structured outputs (`output_config.format`). A forced `tool_choice` returns 400 on Sonnet 5.5, and that is what kept the job red.
 - **Why the path filter:** reviews on dashboard and docs PRs ran Meko searches that could not match anything. They dragged the datapack's context-quality metrics down to 5% high, 70% mid and 25% low, and spent lifetime quota.
 - **Deploys:** after a merge, check production. Once, Vercel did not start the production deploy (PR #11) and it had to be triggered by hand.
 

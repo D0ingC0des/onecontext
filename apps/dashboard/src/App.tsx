@@ -1,3 +1,4 @@
+import { APP_VERSION } from './consts/app-version';
 import { useEffect, useState, type ReactElement } from 'react';
 import { agentLabel, costSummary, fmtInt, fmtK, fmtUsd, headlineFromRuns, LIST_PRICE, measuredRuns, modelLabel, pairByRule, PRIMARY_MODEL, rulesAcrossAgents, sortTimeline, taskDetails, type MemoryEvent, type Mode, type Summary } from './model.js';
 import memorySnapshot from './memory.json';
@@ -287,7 +288,7 @@ export function App({ initial }: { initial: Summary }): ReactElement {
           </div>
         </div>
         <p className="muted">
-          Source and benchmark method: <a href={REPO}>github.com/D0ingC0des/rulerecall</a> (packages/bench). Built for ContextCon 2027 with Meko by YugabyteDB.
+          Source and benchmark method: <a href={REPO}>github.com/D0ingC0des/rulerecall</a> (packages/bench). Built for ContextCon 2027 with Meko by YugabyteDB. · v{APP_VERSION}
         </p>
       </footer>
     </main>

@@ -24,6 +24,11 @@ Last updated: 2026-12-14. Public documentation is in `docs/`; this file holds wo
 - **Theme:** the light/dark toggle is stored in `localStorage.theme`. An inline script in `<head>` applies it before the first paint. Without a stored choice, the page follows the system setting.
 - **Accent:** `--accent` is the Meko orange. Small text uses `--accent-text` (#c2410c in light mode, for contrast).
 
+## Dashboard version
+- The footer shows `v1.N`: the `1` is fixed and `N` is the total of deployments, previews included. GitHub records none for this repo, so count them in Vercel (project `onecontext-dashboard`).
+- Change it only in `apps/dashboard/package.json`; `src/consts/app-version.ts` reads it. Update it at the end of each work session. Set the number the deploy will have once merged: each push to a PR adds one, and the merge adds another.
+- The npm package `rulerecall` has its own semver version and does not follow this rule.
+
 ## CI
 - `ci.yml`: lint and test.
 - `review.yml`:

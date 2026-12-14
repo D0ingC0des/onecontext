@@ -1,7 +1,7 @@
 # Real-world check on unjs/ofetch (Pi /todos #193)
 
 Repository: https://github.com/unjs/ofetch at commit `1dbc37fd1ceab832fc7c90cad81b1091c95ba563`.
-Datapack: `onecontext-ofetch-realworld` (`f435269e-2a8a-4b8d-af8c-86552afcb943`), loaded with `context/` only.
+Datapack: `onerecall-ofetch-realworld` (`f435269e-2a8a-4b8d-af8c-86552afcb943`), loaded with `context/` only.
 Runs: 2 tasks × with/without Meko × Claude Code, each in a fresh clone. The 2 internet tests are excluded (`-t` filter).
 Tasks and conventions proposed by Muse (11/12); adjusted after checking the code (`retry` already exists).
 

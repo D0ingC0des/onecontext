@@ -5,7 +5,7 @@
 //   pnpm learnings promote <id...>    share with every agent (collective knowledge)
 //   pnpm learnings keep <id...>       keep as private memory
 import { execFileSync } from 'node:child_process';
-import { MekoClient, MekoRest } from '@onecontext/meko-client';
+import { MekoClient, MekoRest } from '@onerecall/meko-client';
 import { COMMENT_MARKER, violationsFromComment } from './review.js';
 
 const need = (k: string): string => {

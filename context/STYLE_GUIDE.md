@@ -1,4 +1,4 @@
-# OneContext TaskAPI: style guide
+# TaskAPI: style guide
 
 This is the single source of the team's coding standards. Each rule has an id (R01–R08), an ADR with the
 reasoning, and, where possible, an automatic check. Agents must follow these rules without being reminded.

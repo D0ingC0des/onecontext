@@ -26,7 +26,7 @@ export function claudeBin(): string {
 }
 
 export function claudeCliLlm(model = DEFAULT_MODEL): ReviewDeps['llm'] {
-  const dir = mkdtempSync(join(tmpdir(), 'onecontext-review-'));
+  const dir = mkdtempSync(join(tmpdir(), 'onerecall-review-'));
   const mcp = join(dir, 'empty-mcp.json');
   writeFileSync(mcp, '{"mcpServers":{}}');
   return async (system, user) => {

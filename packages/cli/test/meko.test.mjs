@@ -7,10 +7,10 @@ const sse = (payload) => `event: message\r\ndata: ${JSON.stringify({ jsonrpc: '2
 test('creates the datapack through MCP and returns its id', async () => {
   let sent;
   const fetchImpl = async (_url, init) => { sent = init; return new Response(sse({ datapack_id: 'dp-1' })); };
-  assert.deepEqual(await createDatapack({ apiKey: 'k', project: 'api', name: 'onecontext-api-abc', fetchImpl }), { id: 'dp-1', name: 'onecontext-api-abc' });
+  assert.deepEqual(await createDatapack({ apiKey: 'k', project: 'api', name: 'onerecall-api-abc', fetchImpl }), { id: 'dp-1', name: 'onerecall-api-abc' });
   const { params } = JSON.parse(sent.body);
   assert.equal(params.name, 'datapack_create');
-  assert.equal(params.arguments.name, 'onecontext-api-abc');
+  assert.equal(params.arguments.name, 'onerecall-api-abc');
   assert.ok(params.arguments.conversation_id);
   assert.equal(sent.headers.Authorization, 'Bearer k');
 });
@@ -27,5 +27,5 @@ test('reads plain JSON answers and makes a different name each time', () => {
   assert.equal(parseMcpResponse(JSON.stringify({ result: { content: [{ type: 'text', text: '{"a":1}' }] } })).a, 1);
   assert.throws(() => parseMcpResponse(JSON.stringify({ error: { message: 'bad request' } })), /bad request/);
   assert.notEqual(datapackName('api'), datapackName('api'));
-  assert.match(datapackName('api'), /^onecontext-api-[0-9a-f]{6}$/);
+  assert.match(datapackName('api'), /^onerecall-api-[0-9a-f]{6}$/);
 });

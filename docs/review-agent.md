@@ -1,0 +1,60 @@
+# Review agent and learnings
+
+The review agent checks a pull request against the team's memory and cites its source for each problem.
+
+## How a review works
+
+1. Read the diff with `gh pr diff`, or from a file.
+2. Build one search from the files and topics the diff touches: errors, input, deletes, dates, lists, routes, types, tests.
+3. Ask Meko for the matching standards and memories.
+4. Send both to Claude with a fixed answer format. Diffs over 60,000 characters are cut.
+5. Drop any violation whose rule id is not R01–R08.
+6. Check R08 in code: a change that adds a route without touching the tests is reported even if the model misses it.
+7. Post one comment, or update the earlier one. The report is also stored in Meko, with its token usage.
+
+The comment lists each rule, file and line, problem and source.
+
+## Run it
+
+From `packages/review-agent`:
+
+```bash
+pnpm review --diff my.diff     # local file, prints the review
+pnpm review --pr 12            # posts on the pull request
+pnpm review --pr 12 --dry      # prints instead of posting
+```
+
+| Variable | Needed | Purpose |
+|---|---|---|
+| `MEKO_API_KEY`, `MEKO_DATAPACK_ID` | yes | Team memory |
+| `ANTHROPIC_API_KEY` | unless using Claude Code | Claude API |
+| `REVIEW_MODEL` | no | Default `claude-sonnet-5-5` |
+| `REVIEW_LLM=claude-cli` | no | Uses Claude Code headless instead of the API |
+| `CLAUDE_BIN` | no | Path to the Claude Code program |
+| `REVIEW_FAIL_ON_VIOLATION=1` | no | Exits with an error when a rule is broken |
+
+`--dry` only stops the comment. The search, the model call and the records in Meko still happen.
+
+## In CI
+
+`.github/workflows/review.yml` runs only when `apps/taskapi/**` changes. Reviews of other folders spent searches that could not match
+any rule. The job is advisory for now: `continue-on-error` keeps it from blocking a merge.
+
+## Learnings
+
+From `packages/review-agent`:
+
+```bash
+pnpm learnings harvest --pr 12      # save the problems from a review comment that got a 👍
+pnpm learnings add "R04: ..."       # save a correction by hand
+pnpm learnings list                 # what is waiting for a decision
+pnpm learnings promote <id...>      # share with every agent
+pnpm learnings keep <id...>         # keep private
+```
+
+`harvest` does not check for repeats, so run it once per pull request.
+
+## Use it with your own rules
+
+The review agent is written for this repository. The ids R01–R08, the topic patterns, the prompt and the test check in
+`src/review.ts` describe TaskAPI. To reuse it, change those and the workflow's `paths`.

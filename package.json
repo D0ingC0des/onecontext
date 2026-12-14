@@ -1,12 +1,12 @@
 {
-  "name": "onecontext",
+  "name": "onerecall",
   "private": true,
   "packageManager": "pnpm@12.18.0",
   "engines": {
     "node": ">=20.18.1"
   },
   "bin": {
-    "onecontext": "packages/cli/bin/onecontext.mjs"
+    "onerecall": "packages/cli/bin/onerecall.mjs"
   },
   "scripts": {
     "lint": "pnpm -r lint",

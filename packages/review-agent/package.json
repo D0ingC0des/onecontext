@@ -1,5 +1,5 @@
 {
-  "name": "@onecontext/review-agent",
+  "name": "@onerecall/review-agent",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.18.0",
-    "@onecontext/meko-client": "workspace:*"
+    "@onerecall/meko-client": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

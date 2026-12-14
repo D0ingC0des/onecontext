@@ -1,7 +1,7 @@
 // Every run starts from the same datapack: memories an agent writes during a run (memory_add) describe that run's
 // throwaway implementation, and a later run would read them as team facts. Found 2026-12-11: two runs left opposite
 // "ADR-F01" notes. After each "with Meko" run, delete the memories created since it started.
-import { MekoClient } from '@onecontext/meko-client';
+import { MekoClient } from '@onerecall/meko-client';
 
 const CLEANUP_CONVERSATION = '00000000-0000-4000-8000-00000000c1ea';
 

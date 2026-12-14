@@ -80,6 +80,7 @@ Step by step: [Getting started](docs/getting-started.md).
 | **Datapack** | One workspace for standards, decisions and history |
 | **Knowledge base** | Style guide, conventions, ADRs and a generated FAQ |
 | **`context_search`** | One call across documents, memories and conversations |
+| **`knowledgebase_search`** | Learnings a person approved |
 | **Memories and learnings** | Decisions and corrections, shared after a person approves |
 | **Conversations and token tracking** | Each session can be traced, with its cost |
 | **Artifacts** | Each review report, stored whole |

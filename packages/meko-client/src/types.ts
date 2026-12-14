@@ -10,6 +10,8 @@ export interface KnowledgeHit {
   chunk_text: string;
   document_id?: string;
   rerank_score?: number;
+  /** Approved memories live in the knowledge base with source "memory" and the original memory id. */
+  metadata_filters?: { source?: string; memory_id?: string; agent_id?: string };
 }
 
 export interface ContextSearchResult {

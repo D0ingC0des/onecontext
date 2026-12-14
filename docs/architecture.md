@@ -19,7 +19,7 @@ flowchart LR
   ctx -->|upload| kb
   files -->|protocol| agents
   kb -->|context_search| agents
-  mem -->|context_search| agents
+  mem -->|context_search, knowledgebase_search| agents
   agents -->|memory_add| mem
   agents --> conv
   kb --> review
@@ -54,7 +54,7 @@ flowchart LR
 
 ### A pull request is reviewed
 
-The review agent builds one search from the diff, sends the rules it finds and the diff to Claude, and posts one comment. See
+The review agent builds one question from the diff and asks it with both Meko searches, sends the rules it finds and the diff to Claude, and posts one comment. See
 [Review agent](review-agent.md).
 
 ### Results reach the dashboard

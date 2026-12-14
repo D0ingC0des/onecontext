@@ -53,10 +53,16 @@ Last updated: 2026-12-14. Public documentation is in `docs/`; this file holds wo
 - **Full run:** scheduled for 2027-01-13/14, with 10 tasks × 2 modes × 2 agents.
 
 ## Open items
+- **npm:** publish `rulerecall` 0.1.1 (approved learnings in the protocol).
 - **Anthropic credits:** bought 2026-12-11 (about $5); another top-up is planned for January, before the full run.
 - **Review agent R08:** fixed in PR #18 with a deterministic check (a route added without a change in `apps/taskapi/test`), so it no longer depends on the model.
 - **Video and presentation:** 2027-01-14 to 01-16. Keep the pending Meko memory unpromoted, so it can be promoted live in the video.
 - **Submission:** by 2027-01-16, then add the video and People's choice voting links to the dashboard.
+
+## Approved memories (2026-12-14)
+- `context_search` never returns promoted memories (distance ~1.02 in Meko, likely a wrong embedding at promotion). The protocol and the
+  review agent now also call `knowledgebase_search`. It must be in place before the January runs, because it changes the measured protocol.
+- Existing repositories keep the old protocol: `init` skips a file that already has the Meko section.
 
 ## CLI (PRs #20–#22)
 - `npx rulerecall init` creates the datapack (or takes `--datapack <id>`) and writes CLAUDE.md, AGENTS.md, `context/`, `.mcp.json` and `.codex/config.toml` (key from the environment). It never overwrites anything.

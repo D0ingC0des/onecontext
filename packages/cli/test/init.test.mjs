@@ -20,6 +20,8 @@ test('creates both agent files and a context skeleton in an empty repo', () => {
   const claude = steps.find((s) => s.path.endsWith('CLAUDE.md')).content;
   assert.match(claude, /`claude_code:my-api`/);
   assert.match(claude, /`dp-123`/);
+  // context_search misses approved learnings, so the protocol must name both searches.
+  for (const s of steps.filter((x) => /(CLAUDE|AGENTS)\.md$/.test(x.path))) assert.match(s.content, /`context_search`[\s\S]*`knowledgebase_search`/);
   assert.match(steps.find((s) => s.path.endsWith('AGENTS.md')).content, /`codex:my-api`/);
 });
 

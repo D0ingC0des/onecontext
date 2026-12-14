@@ -5,7 +5,7 @@ The review agent checks a pull request against the team's memory and cites its s
 ## How a review works
 
 1. Read the diff with `gh pr diff`, or from a file.
-2. Build one search from the files and topics the diff touches: errors, input, deletes, dates, lists, routes, types, tests.
+2. Build one question, asked with `context_search` and `knowledgebase_search`, from the files and topics the diff touches: errors, input, deletes, dates, lists, routes, types, tests.
 3. Ask Meko for the matching standards and memories.
 4. Send both to Claude with a fixed answer format. Diffs over 60,000 characters are cut.
 5. Drop any violation whose rule id is not R01–R08.

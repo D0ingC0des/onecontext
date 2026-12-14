@@ -1,6 +1,6 @@
 {
   "name": "rulerecall",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "One shared Meko memory for every coding agent: sets up Claude Code and Codex in your repository.",
   "keywords": [
     "meko",

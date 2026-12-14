@@ -2,7 +2,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { QuotaGuard, type QuotaKind } from './quota.js';
 import { RateLimiter, withRetry } from './rate-limiter.js';
-import type { ContextSearchResult, MemoryHit, TokenUsage, ToolCaller, ToolResult } from './types.js';
+import type { ContextSearchResult, KnowledgeHit, MemoryHit, TokenUsage, ToolCaller, ToolResult } from './types.js';
 
 export class MekoToolError extends Error {
   constructor(public readonly tool: string, public readonly payload: unknown) {
@@ -103,6 +103,26 @@ export class MekoClient {
       agent_hint: r.agent_hint,
       token_savings: r.token_savings,
     };
+  }
+
+  async knowledgebaseSearch(conversationId: string, query: string, limit = 8): Promise<KnowledgeHit[]> {
+    const r = (await this.call('knowledgebase_search', { conversation_id: conversationId, agent_id: this.agentId, datapack_id: this.datapackId, query, limit }, 'knowledgebase_search')) as { results?: KnowledgeHit[] };
+    return r.results ?? [];
+  }
+
+  /**
+   * context_search plus the approved memories it leaves out. Meko scores a promoted memory at distance ~1.02 even for its own
+   * text, and context_search drops distant results; knowledgebase_search ranks by text as well and returns it.
+   */
+  async teamSearch(conversationId: string, query: string, limit = 8): Promise<ContextSearchResult> {
+    const [ctx, hits] = await Promise.all([this.contextSearch(conversationId, query, limit), this.knowledgebaseSearch(conversationId, query, limit)]);
+    const seen = new Set(ctx.memory.map((m) => m.id));
+    const inKnowledge = new Set(ctx.knowledge_base.map((k) => k.id));
+    const approved = hits
+      .filter((h) => h.metadata_filters?.source === 'memory' && !inKnowledge.has(h.id))
+      .map((h) => ({ id: h.metadata_filters?.memory_id ?? h.id, memory: h.chunk_text, agent_id: h.metadata_filters?.agent_id }))
+      .filter((m) => !seen.has(m.id));
+    return { ...ctx, memory: [...ctx.memory, ...approved] };
   }
 
   async memoryAdd(conversationId: string, text: string, metadata?: Record<string, unknown>): Promise<string | null> {

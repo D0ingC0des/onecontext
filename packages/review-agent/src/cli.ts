@@ -25,7 +25,7 @@ const diff = diffFile ? readFileSync(diffFile, 'utf8') : execFileSync('gh', ['pr
 const meko = await MekoClient.connect({ apiKey: need('MEKO_API_KEY'), datapackId: need('MEKO_DATAPACK_ID'), agentId: 'review_agent:onecontext' });
 try {
   const conv = await meko.conversationCreate(pr ? `review PR #${pr}` : 'review local diff');
-  const out = await review(diff, { search: (q) => meko.contextSearch(conv, q, 6), llm: process.env.REVIEW_LLM === 'claude-cli' ? claudeCliLlm() : claudeLlm(need('ANTHROPIC_API_KEY')) });
+  const out = await review(diff, { search: (q) => meko.teamSearch(conv, q, 6), llm: process.env.REVIEW_LLM === 'claude-cli' ? claudeCliLlm() : claudeLlm(need('ANTHROPIC_API_KEY')) });
   const body = formatComment(out);
 
   await meko.trackTokenUsage(conv, { name: 'pr_review', input_tokens: out.usage.input_tokens, output_tokens: out.usage.output_tokens, model: out.model });

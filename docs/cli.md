@@ -51,7 +51,7 @@ The config files only name `MEKO_API_KEY`. The key itself is never written.
 The section added to the agent files tells the agent to:
 
 1. open a conversation, with a title;
-2. search the team's context before reading or editing files, with one short question per topic, and follow what comes back;
+2. search the team's context before reading or editing files, with one short question per topic in both Meko searches, and follow what comes back;
 3. save architecture decisions with `memory_add` and add the ADR file;
 4. save human corrections with `memory_add`;
 5. run lint and tests, then record token usage.

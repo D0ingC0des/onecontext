@@ -19,6 +19,7 @@
 | Claude Code does not list `meko` | The project server was not approved | Run `/mcp` inside Claude Code |
 | Meko answers 401 in the agent | The agent started without the key | Export the key, then restart the agent |
 | The agent ignores a rule | It did not search, or the search missed the rule | Check that it called `context_search`, then see [Writing standards](writing-standards.md) |
+| The agent ignores an approved learning | The agent files come from `rulerecall` 0.1.0, which only used `context_search` | Delete the Meko section from `CLAUDE.md` and `AGENTS.md`, then run `init --datapack <id>` with 0.1.1 or later |
 | The agent follows an old rule | The change was not uploaded | Run `upload` |
 | A strange "decision" keeps coming back | An old memory describes a discarded attempt | Delete that memory in Meko |
 

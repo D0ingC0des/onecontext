@@ -14,7 +14,9 @@ every coding agent on the team. Do not copy rules into this file; read them from
    **one short question per topic** the task touches (for example "How must the API return errors?", "How are dates
    sent?"), not one long query listing everything: a short, focused question finds the matching rule with a much
    higher score. Start with the task's main topic, then one question for each of errors, input, deletes, dates, lists,
-   routes, types or tests that the task touches. Follow every rule and ADR they return.
+   routes, types or tests that the task touches.
+   In the same turn, ask each question with `knowledgebase_search` too (agent_id, datapack_id): it is the search that finds
+   learnings a person approved (`source: memory` in the result). Follow every rule, ADR and approved learning they return.
    Then list the rule ids that apply to this task and apply each one; a change that breaks a returned rule is wrong
    even if the tests pass.
 3. **When you make an architecture decision** (new convention, new pattern, a choice between options):

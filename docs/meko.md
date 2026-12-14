@@ -14,6 +14,7 @@
 | `datapack_create` | `init` | Creates the workspace |
 | Knowledge base | `upload` | Holds the standards |
 | `context_search` | Agents, review agent | One call across documents, memories and conversations |
+| `knowledgebase_search` | Agents, review agent | Finds the learnings a person approved, which `context_search` misses |
 | `memory_add` | Agents, learnings CLI | Saves decisions and corrections |
 | Promote or keep private | Learnings CLI | A person decides what is shared |
 | `conversation_create` | Every session | Groups calls and makes sessions traceable |
@@ -57,6 +58,9 @@ Observed in December 2026:
 
 - Datapack tools require a `conversation_id`. A freshly generated UUID is accepted.
 - `conversation_create` answers HTTP 500 without a `title`, so the protocol asks for one.
+- `context_search` does not return promoted memories. Meko gives them a distance of about 1.02 even when the query is their exact
+  text, against 0.15 to 0.40 for related documents, and `context_search` drops distant results. `knowledgebase_search` also
+  matches words and returns them, so the protocol and the review agent use both.
 - Datapack names are unique across the platform.
 - Uploading a changed file creates a new document and keeps the old one. `upload` deletes the old versions.
 - Tool errors can arrive inside an HTTP 200 answer. Check the payload, not only the status.

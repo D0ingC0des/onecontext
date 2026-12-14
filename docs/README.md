@@ -36,6 +36,5 @@ Results live next to their data: [ofetch results](../bench/realworld/ofetch/RESU
 The project was called OneContext until 14 December 2026. These identifiers keep the old name because stored data depends on them:
 
 - the Postgres schema `onecontext` and its role `onecontext_app`;
-- the Meko datapacks `onecontext-taskapi` and `onecontext-ofetch-realworld`;
 - the agent ids ending in `:onecontext`, since Meko files memories under the exact id;
 - the hidden marker in review comments, used to find earlier reviews.

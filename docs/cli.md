@@ -3,10 +3,11 @@
 The CLI lives in `packages/cli`. It has no dependencies and two commands.
 
 ```bash
-npx --allow-git=all github:D0ingC0des/onerecall <command>
+npx onerecall <command>
 ```
 
-The npm package is ready but not published. Once it is, the command becomes `npx onerecall <command>`.
+The package is [`onerecall` on npm](https://www.npmjs.com/package/onerecall). To run the code on `main` before a release, use
+`npx --allow-git=all github:D0ingC0des/onerecall <command>`; npm 12 refuses git packages without the flag.
 
 ## `init`
 

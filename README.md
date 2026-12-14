@@ -33,7 +33,7 @@ See the [method and limits](docs/benchmark.md) and the [full results](bench/real
 You need Node 20.18.1 or later, a free [Meko Cloud](https://mekodata.ai) account and its API key exported as `MEKO_API_KEY`.
 
 ```bash
-npx --allow-git=all github:D0ingC0des/onerecall init
+npx onerecall init
 ```
 
 It creates the Meko datapack, writes `CLAUDE.md`, `AGENTS.md` and a `context/` folder for your standards, and connects Claude Code
@@ -42,7 +42,7 @@ It creates the Meko datapack, writes `CLAUDE.md`, `AGENTS.md` and a `context/` f
 Write your standards in `context/`, then upload them:
 
 ```bash
-npx --allow-git=all github:D0ingC0des/onerecall upload
+npx onerecall upload
 ```
 
 Open Claude Code or Codex in the repository. Claude Code asks once to approve the server, and Codex asks once to trust the folder.
@@ -51,7 +51,7 @@ Open Claude Code or Codex in the repository. Claude Code asks once to approve th
 - **Your key is never written to a file.** The config only names `MEKO_API_KEY`.
 - **`--dry-run` shows the plan first.** `--datapack <id>` uses a datapack you already have.
 
-`--allow-git=all` is needed only until the CLI is on npm. Step by step: [Getting started](docs/getting-started.md).
+Step by step: [Getting started](docs/getting-started.md).
 
 ## How it works
 

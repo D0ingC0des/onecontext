@@ -78,9 +78,9 @@ GitHub secrets: `MEKO_API_KEY` and `ANTHROPIC_API_KEY`.
 
 ## Publishing the CLI
 
-Not published yet. When it is time:
+The CLI is on npm as `onerecall`. For a new version:
 
-1. Set the version in `packages/cli/package.json`.
+1. Raise the version in `packages/cli/package.json`.
 2. Run `npm publish --dry-run` inside `packages/cli` and read the file list.
-3. Run `npm login`, then `npm publish`.
-4. Replace the GitHub command with `npx onerecall` in the README and in `docs/`.
+3. Run `npm login`, then `npm publish` in an interactive terminal: npm asks for two-factor confirmation in the browser.
+4. Check it from an empty folder with `npx onerecall@latest init --dry-run`.

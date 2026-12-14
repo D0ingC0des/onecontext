@@ -53,12 +53,12 @@ Last updated: 2026-12-14. Public documentation is in `docs/`; this file holds wo
 - **Submission:** by 2027-01-16, then add the video and People's choice voting links to the dashboard.
 
 ## CLI (PRs #20–#22)
-- `npx --allow-git=all github:D0ingC0des/onerecall init` creates the datapack (or takes `--datapack <id>`) and writes CLAUDE.md, AGENTS.md, `context/`, `.mcp.json` and `.codex/config.toml` (key from the environment). It never overwrites anything.
+- `npx onerecall init` creates the datapack (or takes `--datapack <id>`) and writes CLAUDE.md, AGENTS.md, `context/`, `.mcp.json` and `.codex/config.toml` (key from the environment). It never overwrites anything.
 - `upload` runs `packages/cli/src/upload.mjs` (`scripts/upload-context.mjs` only imports it) from the caller's directory and finds the datapack id in the agent files.
-- npm 12 refuses git packages by default (EALLOWGIT), hence `--allow-git=all`. The flag goes away once the CLI is published to npm (William's decision).
-- **npm package ready, not published:** `packages/cli` as `onerecall` (free on 2026-12-14).
+- npm 12 refuses git packages by default (EALLOWGIT), so running from GitHub needs `--allow-git=all`. From npm it does not.
+- **On npm since 2026-12-14:** `onerecall` 0.1.0, from `packages/cli`, under the account `inovatechwebia`. `0.0.0-stage` is only the placeholder npm created to reserve the name.
 - **Renamed on 2026-12-14** from OneContext, because `onecontext` on npm and one-context.com belong to another product for Claude and Codex. The Meko datapacks were renamed too. The DB schema and role, agent ids (`*:onecontext`) and the review comment marker keep the old name on purpose: stored data depends on them.
-- **To publish:** `npm login`, then `npm publish` inside `packages/cli`; after that, switch the README, `docs/` and the video script to `npx onerecall`.
+- **To publish a new version:** raise it in `packages/cli/package.json`, then `npm publish` there, in an interactive terminal (npm requires two-factor confirmation).
 - Datapack creation uses the MCP tool `datapack_create` over plain fetch (`packages/cli/src/meko.mjs`). Meko requires a `conversation_id` but accepts a fresh UUID. Datapack names are unique across all of Meko, hence the random suffix. Never retried. Each real run creates a datapack: delete it after testing.
 - Codex ignores `.codex/config.toml` until the user trusts the folder.
 - The package has zero dependencies and uses `node:test`. It does not show up in pnpm-lock, and `--frozen-lockfile` passes.

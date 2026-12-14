@@ -21,11 +21,10 @@ Both agents read the key from the environment each time they start, so set it pe
 ## 2. Run `init` in your repository
 
 ```bash
-npx --allow-git=all github:D0ingC0des/onerecall init
+npx onerecall init
 ```
 
-It creates a datapack and writes the files that connect your agents. Run it with `--dry-run` first to see the plan. The
-`--allow-git=all` flag is needed because the CLI is not on npm yet and npm 12 refuses packages fetched from git by default.
+It creates a datapack and writes the files that connect your agents. Run it with `--dry-run` first to see the plan.
 
 ## 3. Write your standards
 
@@ -35,7 +34,7 @@ Edit `context/STYLE_GUIDE.md`: one rule per row, with the question an agent woul
 ## 4. Upload them
 
 ```bash
-npx --allow-git=all github:D0ingC0des/onerecall upload
+npx onerecall upload
 ```
 
 Run it again whenever `context/` changes. Meko takes a short while to process new documents.

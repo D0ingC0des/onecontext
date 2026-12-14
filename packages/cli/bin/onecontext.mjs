@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Usage: npx --allow-git=all github:D0ingC0des/onecontext init [--datapack <id>] [--name <project>] [--dry-run]
-//        npx --allow-git=all github:D0ingC0des/onecontext upload   (uploads ./context)
+// Commands: init [--datapack <id>] [--name <project>] [--dry-run], and upload (uploads ./context).
 // MEKO_API_KEY must be set to create a datapack or to upload.
+import { existsSync } from 'node:fs';
 import { relative } from 'node:path';
 import { apply, findDatapackId, nextSteps, plan } from '../src/init.mjs';
 import { createDatapack } from '../src/meko.mjs';
@@ -10,17 +10,19 @@ const [cmd, ...rest] = process.argv.slice(2);
 const flag = (n) => { const i = rest.indexOf(`--${n}`); return i >= 0 ? rest[i + 1] : undefined; };
 const fail = (msg) => { console.error(msg); process.exit(1); };
 const cwd = process.cwd();
+// The same file runs from npm and from GitHub (whole repository); messages show the command that works for each.
+const fromGitHub = existsSync(new URL('../../../scripts/upload-context.mjs', import.meta.url));
+const runner = fromGitHub ? 'npx --allow-git=all github:D0ingC0des/onecontext' : 'npx onecontext-meko';
 
 if (cmd === 'upload') {
   process.env.MEKO_DATAPACK_ID ||= findDatapackId({ cwd }) ?? '';
-  if (!process.env.MEKO_DATAPACK_ID) fail('No datapack found here: run "onecontext init" first or set MEKO_DATAPACK_ID.');
+  if (!process.env.MEKO_DATAPACK_ID) fail('No datapack found here: run init first or set MEKO_DATAPACK_ID.');
   if (!process.env.MEKO_API_KEY) fail('Set MEKO_API_KEY (Meko Cloud) first.');
-  // Same script the repo uses for its own datapack: one source, run from the caller's directory.
-  await import('../../../scripts/upload-context.mjs');
+  await import('../src/upload.mjs');
   process.exit(0);
 }
 if (cmd !== 'init') {
-  console.log('Usage: onecontext init [--datapack <meko-datapack-id>] [--name <project>] [--dry-run]\n       onecontext upload');
+  console.log(`Usage: ${runner} init [--datapack <meko-datapack-id>] [--name <project>] [--dry-run]\n       ${runner} upload`);
   process.exit(cmd ? 1 : 0);
 }
 if (rest.includes('--datapack') && (!flag('datapack') || flag('datapack').startsWith('--'))) fail('--datapack needs an id. Leave the flag out to create a new datapack.');
@@ -44,4 +46,4 @@ const { name, steps } = plan({ cwd, datapackId, project });
 for (const s of steps) console.log(`${s.action.padEnd(6)} ${relative(cwd, s.path) || '.'}${s.reason ? `  (${s.reason})` : ''}`);
 if (dry) { console.log('\nDry run: nothing written.'); process.exit(0); }
 apply(steps);
-console.log(`\nOneContext set up for "${name}" with datapack ${datapackId}.\n\n${nextSteps()}`);
+console.log(`\nOneContext set up for "${name}" with datapack ${datapackId}.\n\n${nextSteps(runner)}`);

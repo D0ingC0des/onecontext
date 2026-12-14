@@ -53,8 +53,10 @@ Last updated: 2026-12-11 evening (PRs #18–#33). Next: Codex runs, then the Jan
 
 ## CLI (PRs #20–#22)
 - `npx --allow-git=all github:D0ingC0des/onecontext init` creates the datapack (or takes `--datapack <id>`) and writes CLAUDE.md, AGENTS.md, `context/`, `.mcp.json` and `.codex/config.toml` (key from the environment). It never overwrites anything.
-- `upload` runs `scripts/upload-context.mjs` from the caller's directory and finds the datapack id in the agent files.
+- `upload` runs `packages/cli/src/upload.mjs` (`scripts/upload-context.mjs` only imports it) from the caller's directory and finds the datapack id in the agent files.
 - npm 12 refuses git packages by default (EALLOWGIT), hence `--allow-git=all`. The flag goes away once the CLI is published to npm (William's decision).
+- **npm package ready, not published:** `packages/cli` as `onecontext-meko`. The names `onecontext` and `@onecontext/cli` belong to other projects (`onecontext` is OneContext AI, also for Claude and Codex), so never document `npx onecontext`.
+- **To publish:** `npm login`, then `npm publish` inside `packages/cli`; after that, switch the root README and the video script to `npx onecontext-meko`.
 - Datapack creation uses the MCP tool `datapack_create` over plain fetch (`packages/cli/src/meko.mjs`). Meko requires a `conversation_id` but accepts a fresh UUID. Datapack names are unique across all of Meko, hence the random suffix. Never retried. Each real run creates a datapack: delete it after testing.
 - Codex ignores `.codex/config.toml` until the user trusts the folder.
 - The package has zero dependencies and uses `node:test`. It does not show up in pnpm-lock, and `--frozen-lockfile` passes.

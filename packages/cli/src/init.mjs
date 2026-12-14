@@ -135,10 +135,10 @@ export function apply(steps) {
   }
 }
 
-export function nextSteps() {
+export function nextSteps(runner) {
   return `Next steps:
   1. Write your standards in context/ (one rule per row in STYLE_GUIDE.md, one ADR per decision).
-  2. Upload them:   npx --allow-git=all github:D0ingC0des/onecontext upload
+  2. Upload them:   ${runner} upload
   3. Open Claude Code or Codex here with MEKO_API_KEY exported. Claude Code asks once to approve the server
      (.mcp.json); Codex asks once to trust the folder (.codex/config.toml).
   4. Commit CLAUDE.md, AGENTS.md, .mcp.json, .codex/config.toml and context/ (no key is written to any of them).`;

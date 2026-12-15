@@ -1,6 +1,6 @@
 # RuleRecall: project status and working notes
 
-Last updated: 2026-12-14. Public documentation is in `docs/`; this file holds working notes. Next: January runs, video, submission.
+Last updated: 2026-12-14. Public documentation is in `docs/`; this file holds working notes. Next: the narration for the video, then January runs and submission.
 
 ## Where things are
 - **Repo:** pnpm monorepo, with `apps/taskapi` (demo API with rules R01–R08), `apps/dashboard` (benchmark page), `packages/meko-client`, `packages/review-agent` and `packages/bench`.
@@ -53,14 +53,16 @@ Last updated: 2026-12-14. Public documentation is in `docs/`; this file holds wo
 - **Full run:** scheduled for 2027-01-13/14, with 10 tasks × 2 modes × 2 agents.
 
 ## Open items
-- **npm:** publish `rulerecall` 0.1.1 (approved learnings in the protocol).
 - **Anthropic credits:** bought 2026-12-11 (about $5); another top-up is planned for January, before the full run.
 - **Review agent R08:** fixed in PR #18 with a deterministic check (a route added without a change in `apps/taskapi/test`), so it no longer depends on the model.
-- **Video and presentation:** 2027-01-14 to 01-16. Keep the pending Meko memory unpromoted, so it can be promoted live in the video.
-- **Submission:** by 2027-01-16, then add the video and People's choice voting links to the dashboard.
+- **Video:** recorded early with the current numbers. Version 3 without voice (3:14) is in `hackatoons/rulerecall-video` (outside the repo; earlier versions in `versoes/`).
+  Scene 8 shows the ADR-001 memory being approved (promoted 2026-12-14 20:39 UTC) and then the portal's Collective Memory Summary. Waiting for the narration;
+  then fit the cuts to the voice, upload to YouTube, and add the link to the dashboard and README.
+- **Measure the double search:** since PR #54 each question runs `context_search` and `knowledgebase_search`. Its extra cost is not measured yet; measure it in the January run.
+- **Submission:** by 2027-01-16 (official deadline 2027-01-17 23:59 PT; a video link under 5 minutes and the public repository, documentation optional), then add the video and People's choice voting links to the dashboard.
 
 ## Approved memories (2026-12-14)
-- `context_search` never returns promoted memories (distance ~1.02 in Meko, likely a wrong embedding at promotion). The protocol and the
+- `context_search` never returns promoted memories (distance ~1.02 in Meko; the cause is a guess, likely the embedding). The portal's own search missed it too. The protocol and the
   review agent now also call `knowledgebase_search`. It must be in place before the January runs, because it changes the measured protocol.
 - Existing repositories keep the old protocol: `init` skips a file that already has the Meko section.
 
@@ -68,9 +70,9 @@ Last updated: 2026-12-14. Public documentation is in `docs/`; this file holds wo
 - `npx rulerecall init` creates the datapack (or takes `--datapack <id>`) and writes CLAUDE.md, AGENTS.md, `context/`, `.mcp.json` and `.codex/config.toml` (key from the environment). It never overwrites anything.
 - `upload` runs `packages/cli/src/upload.mjs` (`scripts/upload-context.mjs` only imports it) from the caller's directory and finds the datapack id in the agent files.
 - npm 12 refuses git packages by default (EALLOWGIT), so running from GitHub needs `--allow-git=all`. From npm it does not.
-- **On npm since 2026-12-14:** `rulerecall` 0.1.0, from `packages/cli`, under the account `inovatechwebia`.
+- **On npm since 2026-12-14:** `rulerecall` 0.1.0, then 0.1.1 the same day (double search), from `packages/cli`, under the account `inovatechwebia`.
 - **Names:** OneContext until 2026-12-14, then OneRecall for a few hours, now RuleRecall. `onecontext` on npm and one-context.com belong to another product for Claude and Codex, and OneRecall® is a drug-recall product by Inmar. The Meko datapacks were renamed too. The DB schema and role, agent ids (`*:onecontext`) and the review comment marker keep the first name on purpose: stored data depends on them.
-- **To publish a new version:** raise it in `packages/cli/package.json`, then `npm publish` there, in an interactive terminal (npm requires two-factor confirmation).
+- **To publish a new version:** raise it in `packages/cli/package.json`, then `npm publish` there, in an interactive terminal (npm requires two-factor confirmation). Right after a publish the tarball can answer 404 for about 5 minutes (CDN cache): wait before treating it as a failure.
 - Datapack creation uses the MCP tool `datapack_create` over plain fetch (`packages/cli/src/meko.mjs`). Meko requires a `conversation_id` but accepts a fresh UUID. Datapack names are unique across all of Meko, hence the random suffix. Never retried. Each real run creates a datapack: delete it after testing.
 - Codex ignores `.codex/config.toml` until the user trusts the folder.
 - The package has zero dependencies and uses `node:test`. It does not show up in pnpm-lock, and `--frozen-lockfile` passes.

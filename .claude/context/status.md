@@ -1,6 +1,6 @@
 # RuleRecall: project status and working notes
 
-Last updated: 2026-12-18. Public documentation is in `docs/`; this file holds working notes. The video is on YouTube; next: January runs and submission.
+Last updated: 2026-12-18. Public documentation is in `docs/`; this file holds working notes. The video is on YouTube and the HackerEarth submission is published (still editable); next: January runs, then update the submission if the numbers change.
 
 ## Where things are
 - **Repo:** pnpm monorepo, with `apps/taskapi` (demo API with rules R01–R08), `apps/dashboard` (benchmark page), `packages/meko-client`, `packages/review-agent` and `packages/bench`.
@@ -62,7 +62,10 @@ Last updated: 2026-12-18. Public documentation is in `docs/`; this file holds wo
   Reviewed and approved by William and Muse on 2026-12-18 (William keeps his name on scene 8). Published on YouTube: https://youtu.be/kCBIDmeSOQI
   (link added to the README and the dashboard hero). The YouTube title and description are in the Pi archive, `artefatos` id 55.
 - **Measure the double search:** since PR #54 each question runs `context_search` and `knowledgebase_search`. Its extra cost is not measured yet; measure it in the January run.
-- **Submission:** by 2027-01-16 (official deadline 2027-01-17 23:59 PT; a video link under 5 minutes and the public repository, documentation optional), then add the video and People's choice voting links to the dashboard.
+- **Submission: PUBLISHED on HackerEarth 2026-12-18 15:49 BRT** (Challenge 1: One Memory, Every Coding Agent; official deadline 2027-01-17 23:59 PT). It stays editable ("Edit Submission").
+  Sent: title, description, theme, video, demo (dashboard), repository, an 8-slide presentation PDF (v2, after Muse's review) and a source zip (`git archive` of `main` after PR #56),
+  plus run instructions from the README. G2 review left empty. Files are outside the repo in `hackatoons/rulerecall-submissao` (deck source `fonte/deck.html`, PDF via `fonte/pdf.cjs`).
+  Still open: if the January runs change the numbers, edit the description, PDF and zip; add the People's choice voting link to the dashboard when it exists; decide unlisted vs public for the video.
 
 ## Approved memories (2026-12-14)
 - `context_search` never returns promoted memories (distance ~1.02 in Meko; the cause is a guess, likely the embedding). The portal's own search missed it too. The protocol and the

@@ -10,7 +10,7 @@ it and write to it. A review agent checks pull requests against that same memory
 
 - **Results dashboard:** https://rulerecall.vercel.app
 - **Documentation:** [docs/](docs/README.md)
-- **Demo video:** _coming in January_
+- **Demo video (3 min):** https://youtu.be/kCBIDmeSOQI
 
 Built for **ContextCon: Remember Everything**, theme 1, *One Memory, Every Coding Agent*.
 

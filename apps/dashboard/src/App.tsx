@@ -80,6 +80,7 @@ function ThemeToggle(): ReactElement {
 }
 
 const REPO = 'https://github.com/D0ingC0des/rulerecall';
+const VIDEO = 'https://youtu.be/kCBIDmeSOQI';
 
 export function App({ initial }: { initial: Summary }): ReactElement {
   const [data, setData] = useState<Summary>(initial);
@@ -142,6 +143,7 @@ export function App({ initial }: { initial: Summary }): ReactElement {
         )}
         <div className="ctas">
           <a className="btn btn-primary" href={REPO}>View the code on GitHub</a>
+          <a className="btn" href={VIDEO}>Watch the 3-minute demo</a>
           <a className="btn" href="#how-it-works">How it works</a>
           <a className="btn" href="#results">See the results</a>
         </div>

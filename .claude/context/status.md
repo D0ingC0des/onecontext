@@ -1,6 +1,6 @@
 # RuleRecall: project status and working notes
 
-Last updated: 2026-12-14. Public documentation is in `docs/`; this file holds working notes. Next: the narration for the video, then January runs and submission.
+Last updated: 2026-12-18. Public documentation is in `docs/`; this file holds working notes. The video is on YouTube; next: January runs and submission.
 
 ## Where things are
 - **Repo:** pnpm monorepo, with `apps/taskapi` (demo API with rules R01–R08), `apps/dashboard` (benchmark page), `packages/meko-client`, `packages/review-agent` and `packages/bench`.
@@ -55,9 +55,12 @@ Last updated: 2026-12-14. Public documentation is in `docs/`; this file holds wo
 ## Open items
 - **Anthropic credits:** bought 2026-12-11 (about $5); another top-up is planned for January, before the full run.
 - **Review agent R08:** fixed in PR #18 with a deterministic check (a route added without a change in `apps/taskapi/test`), so it no longer depends on the model.
-- **Video:** recorded early with the current numbers. Version 3 without voice (3:14) is in `hackatoons/rulerecall-video` (outside the repo; earlier versions in `versoes/`).
-  Scene 8 shows the ADR-001 memory being approved (promoted 2026-12-14 20:39 UTC) and then the portal's Collective Memory Summary. Waiting for the narration;
-  then fit the cuts to the voice, upload to YouTube, and add the link to the dashboard and README.
+- **Video:** narrated version assembled 2026-12-18: `hackatoons/rulerecall-video/video-final.mp4` (3:15, 1080p, outside the repo). The voice was recorded per scene in `voz/`
+  (scene 4 in four parts; scene 6 re-recorded the same day). `fonte/monta.py` speeds up or slows down each scene to match its narration, so captions follow the voice; rerun it after re-recording a line.
+  Drafts without voice and older versions were deleted; only `cenas/` and the final video remain. A 720p review copy (4.3 MB) is in the Drive folder "Claude ↔ Muse";
+  the full file is too large for the Drive connector. Scene 8 shows the ADR-001 memory being approved (promoted 2026-12-14 20:39 UTC).
+  Reviewed and approved by William and Muse on 2026-12-18 (William keeps his name on scene 8). Published on YouTube: https://youtu.be/kCBIDmeSOQI
+  (link added to the README and the dashboard hero). The YouTube title and description are in the Pi archive, `artefatos` id 55.
 - **Measure the double search:** since PR #54 each question runs `context_search` and `knowledgebase_search`. Its extra cost is not measured yet; measure it in the January run.
 - **Submission:** by 2027-01-16 (official deadline 2027-01-17 23:59 PT; a video link under 5 minutes and the public repository, documentation optional), then add the video and People's choice voting links to the dashboard.
 
